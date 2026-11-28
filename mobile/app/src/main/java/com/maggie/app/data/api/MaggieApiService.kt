@@ -438,8 +438,8 @@ data class FcmTokenRequest(
 @Serializable
 data class IngredientCreateRequest(
     val name: String,
+    val category: String,
     val defaultUnit: String? = null,
-    val category: String = "other",
     val ciqualAlimCode: String? = null,
     val kcalPer100g: Float? = null,
     val proteinPer100g: Float? = null,
