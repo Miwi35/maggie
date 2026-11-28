@@ -45,6 +45,7 @@ class CookbookScreenTest {
                 recipeListViewModel = recipes,
                 ingredientListViewModel = ingredients,
                 onIngredientClick = {},
+                onCreateIngredient = {},
                 mealsWeekViewModel = meals,
                 onRecipeClick = {},
                 onCreateRecipe = onCreateRecipe,

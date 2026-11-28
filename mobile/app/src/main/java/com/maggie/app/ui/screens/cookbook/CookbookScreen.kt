@@ -50,6 +50,7 @@ fun CookbookScreen(
     mealsWeekViewModel: MealsWeekViewModel,
     onRecipeClick: (String) -> Unit,
     onIngredientClick: (String) -> Unit,
+    onCreateIngredient: () -> Unit,
     onCreateRecipe: () -> Unit,
     onCreateMeal: (day: String, slot: String) -> Unit,
     onOpenMeal: (Meal) -> Unit,
@@ -62,8 +63,12 @@ fun CookbookScreen(
         // The breadcrumb pays the status bar, as the frame's bar did.
         contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.statusBars),
         floatingActionButton = {
-            if (section == CookbookSection.Recipes) {
-                ModuleFab(FabModule.COOKBOOK, "Nouvelle recette", onClick = onCreateRecipe, tag = UiTags.COOKBOOK_RECIPE_CREATE)
+            when (section) {
+                CookbookSection.Recipes ->
+                    ModuleFab(FabModule.COOKBOOK, "Nouvelle recette", onClick = onCreateRecipe, tag = UiTags.COOKBOOK_RECIPE_CREATE)
+                CookbookSection.Ingredients ->
+                    ModuleFab(FabModule.COOKBOOK, "Ajouter", onClick = onCreateIngredient, tag = UiTags.INGREDIENT_CREATE)
+                CookbookSection.Meals -> Unit
             }
         },
     ) { paddingValues ->

@@ -438,13 +438,14 @@ data class FcmTokenRequest(
 @Serializable
 data class IngredientCreateRequest(
     val name: String,
+    val category: String,
     val defaultUnit: String? = null,
-    val category: String = "other",
     val ciqualAlimCode: String? = null,
     val kcalPer100g: Float? = null,
     val proteinPer100g: Float? = null,
     val carbsPer100g: Float? = null,
     val fatPer100g: Float? = null,
+    val pieceWeightGrams: Float? = null,
 )
 
 /**
@@ -2039,6 +2040,25 @@ class MaggieApiService(
             accept(ContentType("application", "ld+json"))
             setBody(request)
         }.body()
+    }
+
+    suspend fun getIngredient(id: String): Ingredient {
+        return client.get("$baseUrl/api/ingredients/$id") {
+            accept(ContentType("application", "ld+json"))
+        }.orRefusal().body()
+    }
+
+    /** A merge-patch of just the [fields] that changed (MAG-1058); a refusal carries the API's message. */
+    suspend fun updateIngredient(id: String, fields: JsonObject): Ingredient {
+        return client.patch("$baseUrl/api/ingredients/$id") {
+            contentType(MERGE_PATCH)
+            accept(ContentType("application", "ld+json"))
+            setBody(fields)
+        }.orRefusal().body()
+    }
+
+    suspend fun deleteIngredient(id: String) {
+        client.delete("$baseUrl/api/ingredients/$id").orRefusal()
     }
 
     // Ciqual Foods

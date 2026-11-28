@@ -196,6 +196,7 @@ import com.maggie.app.ui.screens.cookbook.meals.MealsWeekViewModel
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeDetailViewModel
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeCreateViewModel
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeEditViewModel
+import com.maggie.app.ui.screens.cookbook.ingredients.IngredientDetailViewModel
 import com.maggie.app.ui.screens.cookbook.ingredients.IngredientListViewModel
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeListViewModel
 import com.maggie.app.ui.screens.home.FinanceHomeViewModel
@@ -560,6 +561,7 @@ class MaggieApp : Application() {
             viewModel { ProactionViewModel(get(), get(), get()) }
             viewModel { RecipeListViewModel(get(), get(), get(), get()) }
             viewModel { IngredientListViewModel(get()) }
+            viewModel { (ingredientId: String?) -> IngredientDetailViewModel(ingredientId, get()) }
             viewModel { (recipeId: String) -> RecipeDetailViewModel(recipeId, get(), get(), get(), get(), get()) }
             viewModel { (recipeId: String) -> RecipeEditViewModel(recipeId, get(), get(), get()) }
             viewModel { RecipeCreateViewModel(get()) }
