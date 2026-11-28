@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 16000
     # Model calls a chat turn may make, streamed or not (MAG-953); the proactions have their own ceiling.
     chat_max_iterations: int = 5
+    # Model calls a proaction may make: a busy morning card plans one trip per event (MAG-657, MAG-1068).
+    proaction_max_iterations: int = 20
+    # Proaction messages a worker takes without having acknowledged them: one, so the others share the queue.
+    proaction_prefetch: int = 1
     # Anthropic client timeout: the SDK's implicit 10 min made explicit; a non-streamed 16000-token call must fit.
     llm_timeout_seconds: float = 600.0
     # Retries of one step of the loop, visible to the owner (MAG-971); the SDK makes none for the loop.

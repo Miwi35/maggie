@@ -334,6 +334,7 @@ async def _consume(
         captured["callback"] = callback
 
     channel = MagicMock()
+    channel.set_qos = AsyncMock()
     queue = MagicMock()
     queue.consume = capture_consume
     channel.declare_queue = AsyncMock(return_value=queue)

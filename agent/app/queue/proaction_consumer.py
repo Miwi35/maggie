@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import aio_pika
 
 from app.bilan import BILAN_AVAILABLE, bilan_block, is_bilan, is_retired_relance, prepare_bilan
+from app.config import settings
 from app.container import container
 from app.db.journal_repository import journal_repo
 from app.db.models import SCREEN_DIGEST
@@ -277,6 +278,7 @@ def read_message(body: bytes) -> Proaction | None:
 async def start_consumer() -> None:
     """Start consuming proaction messages from the queue; each message carries one claimed proaction."""
     channel = get_channel()
+    await channel.set_qos(prefetch_count=settings.proaction_prefetch)
     queue = await channel.declare_queue(PROACTION_QUEUE, durable=True)
     gateway = container.llm_gateway
 

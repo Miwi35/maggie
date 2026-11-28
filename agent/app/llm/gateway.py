@@ -209,7 +209,7 @@ class LLMGateway:
                 effort=effort_for(run),
                 call_type="proaction",
                 source="proaction",
-                max_iterations=PROACTION_MAX_ITERATIONS,
+                max_iterations=settings.proaction_max_iterations,
                 review=None if dry_run else review,
             )
         except anthropic.APIStatusError as e:
