@@ -9,6 +9,10 @@ tags:
 # energy, one with no values), when I open Cuisine then Ingrédients, both cards show;
 # « Sans valeurs » keeps the one without values; under « Tous », typing the start of the
 # other's name keeps only it. The ingredients are the journey's own, deleted at the end.
+#
+# The sheet (MAG-1058): when I touch the onion's card, change its energy and save, the card
+# shows the new energy; when I touch « + », type a name and save, the new card shows up
+# with « Sans valeurs ».
 
 - launchApp:
     clearState: true
@@ -69,6 +73,44 @@ tags:
 - extendedWaitUntil:
     notVisible: "Sel MAG-1057"
     timeout: 20000
+
+- tapOn: "Oignon MAG-1057"
+- extendedWaitUntil:
+    visible: "Cuisine › Ingrédients"
+    timeout: 20000
+- tapOn:
+    id: "ingredient_sheet_kcal"
+- eraseText: 10
+- inputText: "55"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn:
+    id: "ingredient_sheet_save"
+- extendedWaitUntil:
+    visible: "55 kcal.*"
+    timeout: 20000
+
+- tapOn:
+    id: "ingredient_create"
+- extendedWaitUntil:
+    visible: "Nouvel ingrédient"
+    timeout: 20000
+- tapOn:
+    id: "ingredient_sheet_name"
+- inputText: "Poire MAG-1058"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn:
+    id: "ingredient_sheet_save"
+- extendedWaitUntil:
+    visible: "Rechercher un ingrédient"
+    timeout: 20000
+- tapOn:
+    id: "ingredient_search_field"
+- eraseText: 20
+- inputText: "Poire"
+- extendedWaitUntil:
+    visible: "Poire MAG-1058"
+    timeout: 20000
+- assertVisible: "Sans valeurs"
 
 - runScript:
     file: ../scripts/recipe-api.js
