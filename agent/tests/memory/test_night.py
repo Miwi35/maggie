@@ -64,7 +64,9 @@ class NightModel:
         self.requests: list[dict] = []
         self.messages = SimpleNamespace(create=self._create)
 
-    def step(self, system: str) -> str:
+    def step(self, system: str | list[dict]) -> str:
+        if not isinstance(system, str):
+            system = "".join(block["text"] for block in system)
         return next(name for marker, name in STEPS.items() if marker in system)
 
     async def _create(self, **kwargs):

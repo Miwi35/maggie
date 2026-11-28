@@ -4,14 +4,17 @@ Outside the rebuildable index on purpose: emptying the index loses nothing, but 
 where it stopped, and tomorrow must not read again what the night already worked on.
 """
 
+import hashlib
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
-from app.db.agent_engine import agent_session
+from app.db.agent_engine import agent_engine, agent_session
 from app.db.memory_index_model import MemoryNightRun, MemoryNightSeen
 
 RUNNING = "running"
@@ -47,7 +50,34 @@ def _as_run(row: MemoryNightRun) -> NightRun:
     )
 
 
+def _lock_key(user_id: str) -> int:
+    """A stable signed 64-bit key per owner, for Postgres advisory locks."""
+    return int.from_bytes(hashlib.blake2b(user_id.encode(), digest_size=8).digest(), "big", signed=True)
+
+
+@asynccontextmanager
+async def night_lock_connection() -> AsyncIterator[Any]:
+    async with agent_engine.connect() as conn:
+        yield conn
+
+
 class MemoryNightRepository:
+    @asynccontextmanager
+    async def try_lock_night(self, user_id: str) -> AsyncIterator[bool]:
+        """Hold the owner's night across every worker: True if this one got the lock, False if another holds it.
+
+        A session-level advisory lock on one connection held for the whole night; released on exit, error included
+        (and by Postgres itself if the connection dies).
+        """
+        key = _lock_key(user_id)
+        async with night_lock_connection() as conn:
+            got = bool((await conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": key})).scalar())
+            try:
+                yield got
+            finally:
+                if got:
+                    await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
+
     async def running(self, user_id: str) -> NightRun | None:
         """The pass that was cut off, if any: the oldest first, so nothing is left behind."""
         async with agent_session() as session:

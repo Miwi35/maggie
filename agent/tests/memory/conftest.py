@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -41,6 +42,45 @@ class Env:
         return self.service.folder(user_id).read(rel)
 
 
+_HELD: set[int] = set()
+
+
+class _Result:
+    def __init__(self, value: bool) -> None:
+        self._value = value
+
+    def scalar(self) -> bool:
+        return self._value
+
+
+class _FakeLockConnection:
+    """Postgres advisory-lock semantics shared by every fake connection, like two workers on one database."""
+
+    def __init__(self) -> None:
+        self.mine: set[int] = set()
+
+    async def execute(self, stmt, params):
+        key = params["k"]
+        if "pg_try_advisory_lock" in str(stmt):
+            if key in _HELD:
+                return _Result(False)
+            _HELD.add(key)
+            self.mine.add(key)
+            return _Result(True)
+        _HELD.discard(key)
+        self.mine.discard(key)
+        return _Result(True)
+
+
+@asynccontextmanager
+async def fake_night_lock_connection():
+    conn = _FakeLockConnection()
+    try:
+        yield conn
+    finally:
+        _HELD.difference_update(conn.mine)
+
+
 @pytest.fixture()
 def memory_db():
     """The memory tables on SQLite behind the repositories (real queries, no mocks)."""
@@ -67,6 +107,7 @@ def memory_db():
         return _SyncSessionAsAsync(factory())
 
     with (
+        patch("app.db.memory_night_repository.night_lock_connection", fake_night_lock_connection),
         patch("app.db.memory_index_repository.agent_session", open_session),
         patch("app.db.memory_night_repository.agent_session", open_session),
     ):
