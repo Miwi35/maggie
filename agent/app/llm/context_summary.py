@@ -28,6 +28,7 @@ from app.container import container
 from app.db.context_repository import context_repo
 from app.db.message_repository import message_repo
 from app.db.models import DECISION_ROLE
+from app.domain.conversation.contexts import context_service
 from app.llm.client import client_for
 from app.llm.models import UTILITY, effort_kwargs, model_for
 from app.metrics import record_llm_usage, usage_kwargs
@@ -126,7 +127,7 @@ class ContextSummarizer:
 
             # Stamped with the last message read, not with "now": the call above took a
             # second, and anything the user sent during it has not been summarized.
-            await context_repo.set_summary(context_id, summary, covers_up_to=messages[-1].created_at)
+            await context_service.set_summary(context_id, summary, covers_up_to=messages[-1].created_at)
             logger.info(f"Summarized context {context_id} from {len(messages)} new messages")
             return summary
 

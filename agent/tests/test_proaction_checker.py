@@ -56,7 +56,7 @@ async def run_proaction(
 
     with (
         patch("app.llm.gateway.run_tool_loop", new=loop),
-        patch("app.llm.contexts.context_repo") as contexts,
+        patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
         patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         patch("app.policy.checker.client_for", new=AsyncMock(side_effect=lambda _u, c: c)),
         patch("app.policy.checker.planning_words", new=AsyncMock(return_value=words)),

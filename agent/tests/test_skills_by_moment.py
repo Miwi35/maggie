@@ -68,7 +68,7 @@ async def _proaction_system(index: SkillIndex, *, silent: bool) -> list[dict]:
     with (
         patch("app.prompt_sources.skill_index", index),
         patch("app.llm.gateway.run_tool_loop", loop),
-        patch("app.llm.contexts.context_repo") as contexts,
+        patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
         patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
     ):
         contexts.find_active = AsyncMock(return_value=[])
@@ -143,7 +143,7 @@ class TestChat:
             patch("app.prompt_sources.skill_index", index),
             patch("app.llm.gateway.run_tool_loop", loop),
             patch("app.llm.gateway.build_history", AsyncMock(return_value=[{"role": "user", "content": "x"}])),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -159,7 +159,7 @@ class TestChat:
         index = _index(DELIVER, SCHEDULE)
         with (
             patch("app.prompt_sources.skill_index", index),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -239,7 +239,7 @@ class TestFakeLlmScenario:
         gateway.client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
         with (
             patch("app.prompt_sources.skill_index", _index(skill)),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -278,7 +278,7 @@ class TestFileCorrectedScenario:
         gateway.client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
         with (
             patch("app.prompt_sources.skill_index", _index(skill)),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         ):
             contexts.find_active = AsyncMock(return_value=[])

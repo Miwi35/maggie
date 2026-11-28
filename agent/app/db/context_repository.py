@@ -1,4 +1,3 @@
-import logging
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, exists, or_, select, text
@@ -6,10 +5,6 @@ from sqlalchemy import delete, exists, or_, select, text
 from app.db.agent_engine import agent_engine, agent_session
 from app.db.context_model import ContextStatus, ConversationContext
 from app.db.models import Message
-from app.mercure import topics
-from app.mercure.publisher import MercurePublisher
-
-logger = logging.getLogger(__name__)
 
 
 def _as_utc(value: datetime | None) -> datetime | None:
@@ -20,10 +15,7 @@ def _as_utc(value: datetime | None) -> datetime | None:
 
 
 class ContextRepository:
-    """Async context persistence with Mercure auto-publishing."""
-
-    def __init__(self):
-        self.publisher = MercurePublisher()
+    """Async context persistence: SQL only. What a write tells Mercure lives in `ContextService` (MAG-1064)."""
 
     async def run_migrations(self) -> None:
         """Add the columns `create_all` cannot add, since it only ever creates whole tables.
@@ -128,17 +120,12 @@ class ContextRepository:
             await session.commit()
             await session.refresh(ctx)
 
-        try:
-            await self.publisher.publish(topics.for_user(topics.CONTEXTS, user_id), ctx.to_dict())
-        except Exception as e:
-            logger.warning(f"Failed to publish context to Mercure: {e}")
-
         return ctx
 
     async def update_status(
         self, context_id: str, status: ContextStatus, idle_before: datetime | None = None
     ) -> ConversationContext | None:
-        """Move a context to `status`, and tell the Mind panel.
+        """Move a context to `status`.
 
         `idle_before` is for the lifecycle (MAG-12): the context only moves if nobody has
         spoken in it since that instant. The final summary is a model call that takes
@@ -163,22 +150,16 @@ class ContextRepository:
             await session.commit()
             await session.refresh(ctx)
 
-        try:
-            await self.publisher.publish(topics.for_user(topics.CONTEXTS, ctx.user_id), ctx.to_dict())
-        except Exception as e:
-            logger.warning(f"Failed to publish context update to Mercure: {e}")
-
         return ctx
 
-    async def touch(self, context_id: str) -> ConversationContext | None:
+    async def touch(self, context_id: str) -> tuple[ConversationContext, bool] | None:
         """A message was routed into this context: it was just spoken in, and it is awake (MAG-12).
 
         Resets the idle clock the lifecycle reads, and brings a dormant context back to
         active. A closed one is reopened too: the scheduler can close a thread between the
         router listing it and this call, and the message is already on its way in.
 
-        Only a change of status is published — the stream that routed the message already
-        told the panel about the thread, and a publication per message would be noise.
+        Returns the context and whether its status changed: the service publishes only then.
         """
         async with agent_session() as session:
             # Locked like the lifecycle's transition, so the status read here is the one that
@@ -197,13 +178,7 @@ class ContextRepository:
             await session.commit()
             await session.refresh(ctx)
 
-        if woke:
-            try:
-                await self.publisher.publish(topics.for_user(topics.CONTEXTS, ctx.user_id), ctx.to_dict())
-            except Exception as e:
-                logger.warning(f"Failed to publish context wake-up to Mercure: {e}")
-
-        return ctx
+        return ctx, woke
 
     async def find_idle(self, statuses: list[ContextStatus], before: datetime) -> list[ConversationContext]:
         """The contexts of every user, in one of `statuses`, nobody has spoken in since `before` (MAG-12)."""
@@ -295,14 +270,6 @@ class ContextRepository:
             await session.commit()
             await session.refresh(ctx)
 
-        # The summary is written in the background, after the stream the user was
-        # watching has closed — so this publication is the only thing that puts it on an
-        # open Mind panel.
-        try:
-            await self.publisher.publish(topics.for_user(topics.CONTEXTS, ctx.user_id), ctx.to_dict())
-        except Exception as e:
-            logger.warning(f"Failed to publish context summary to Mercure: {e}")
-
         return ctx
 
     async def append_tool_call(self, context_id: str, tool_call: dict) -> None:
@@ -347,15 +314,12 @@ class ContextRepository:
             await session.commit()
             return result.rowcount
 
-    async def delete_with_messages(self, context_id: str, user_id: str) -> int | None:
-        """Remove one of the user's threads and every message in it, and return how many messages went (MAG-342).
+    async def delete_with_messages(self, context_id: str, user_id: str) -> list[str] | None:
+        """Remove one of the user's threads and its messages, and return the ids of the messages that went (MAG-342).
 
         `None` when the thread does not exist or is somebody else's: the caller answers 404 for
         both, so nobody learns which ids exist. Thread and messages go in one transaction, so a
         thread is never left empty, nor its messages orphaned.
-
-        Both streams are told: the Mind panel drops the thread, and the chat drops its messages.
-        A client that does not know the `deleted` flag ignores both events (no label, no content).
         """
         async with agent_session() as session:
             ctx = (
@@ -381,16 +345,7 @@ class ContextRepository:
             await session.execute(delete(ConversationContext).where(ConversationContext.id == context_id))
             await session.commit()
 
-        try:
-            await self.publisher.publish(topics.for_user(topics.CONTEXTS, user_id), {"id": context_id, "deleted": True})
-            await self.publisher.publish(
-                topics.for_user(topics.CHAT, user_id),
-                {"deleted": True, "contextId": context_id, "messageIds": message_ids},
-            )
-        except Exception as e:
-            logger.warning(f"Failed to publish thread deletion to Mercure: {e}")
-
-        return len(message_ids)
+        return message_ids
 
     async def get(self, context_id: str) -> ConversationContext | None:
         async with agent_session() as session:

@@ -47,18 +47,19 @@ def summarizer():
     """A summarizer whose model and repositories are mocked, with the client already built."""
     with (
         patch("app.llm.context_summary.context_repo") as context_repo,
+        patch("app.llm.context_summary.context_service") as context_service,
         patch("app.llm.context_summary.message_repo") as message_repo,
     ):
         instance = ContextSummarizer()
         instance.client = MagicMock()
         instance.client.messages.create = AsyncMock(return_value=_answer("L'utilisateur prépare ses courses."))
-        yield SimpleNamespace(it=instance, contexts=context_repo, messages=message_repo)
+        yield SimpleNamespace(it=instance, contexts=context_repo, service=context_service, messages=message_repo)
 
 
 class TestSummarize:
     async def test_stores_what_the_model_answered(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=_context())
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(
             return_value=_messages(("user", "Il me faut de la farine"), ("assistant", "C'est noté"))
         )
@@ -66,7 +67,7 @@ class TestSummarize:
         result = await summarizer.it.summarize("ctx-1")
 
         assert result == "L'utilisateur prépare ses courses."
-        summarizer.contexts.set_summary.assert_awaited_once_with(
+        summarizer.service.set_summary.assert_awaited_once_with(
             "ctx-1",
             "L'utilisateur prépare ses courses.",
             # The last message read, not "now": the call above takes a second, and the
@@ -77,7 +78,7 @@ class TestSummarize:
 
     async def test_sends_the_thread_with_who_said_what(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=_context())
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(
             return_value=_messages(("user", "Il me faut de la farine"), ("assistant", "C'est noté"))
         )
@@ -96,7 +97,7 @@ class TestSummarize:
         summarizer.contexts.get = AsyncMock(
             return_value=_context(summary="Déjà dit.", summary_updated_at=covered_up_to)
         )
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(return_value=_messages(("user", "Et aussi du beurre")))
 
         await summarizer.it.summarize("ctx-1")
@@ -109,7 +110,7 @@ class TestSummarize:
     async def test_a_very_long_message_is_cut(self, summarizer):
         """The message count is bounded, its size is not — one pasted list would blow the call up."""
         summarizer.contexts.get = AsyncMock(return_value=_context())
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(return_value=_messages(("user", "a" * 5_000)))
 
         await summarizer.it.summarize("ctx-1")
@@ -121,7 +122,7 @@ class TestSummarize:
 
     async def test_records_what_the_call_cost(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=_context())
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(return_value=_messages(("user", "Bonjour")))
 
         with patch("app.llm.context_summary.record_llm_usage") as record:
@@ -132,32 +133,32 @@ class TestSummarize:
 
     async def test_unknown_context_writes_nothing(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=None)
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
 
         assert await summarizer.it.summarize("ctx-gone") is None
-        summarizer.contexts.set_summary.assert_not_awaited()
+        summarizer.service.set_summary.assert_not_awaited()
 
     async def test_a_thread_with_nothing_new_is_left_alone(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=_context(summary="Déjà dit."))
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(return_value=[])
 
         assert await summarizer.it.summarize("ctx-1") is None
-        summarizer.contexts.set_summary.assert_not_awaited()
+        summarizer.service.set_summary.assert_not_awaited()
         summarizer.it.client.messages.create.assert_not_awaited()
 
     async def test_an_empty_answer_is_not_stored(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=_context())
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(return_value=_messages(("user", "Bonjour")))
         summarizer.it.client.messages.create = AsyncMock(return_value=_answer("   "))
 
         assert await summarizer.it.summarize("ctx-1") is None
-        summarizer.contexts.set_summary.assert_not_awaited()
+        summarizer.service.set_summary.assert_not_awaited()
 
     async def test_an_api_failure_is_swallowed_and_recorded(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=_context())
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.find_by_context = AsyncMock(return_value=_messages(("user", "Bonjour")))
         summarizer.it.client.messages.create = AsyncMock(side_effect=RuntimeError("API down"))
 
@@ -166,7 +167,7 @@ class TestSummarize:
             # "Task exception was never retrieved" and nothing else.
             assert await summarizer.it.summarize("ctx-1") is None
 
-        summarizer.contexts.set_summary.assert_not_awaited()
+        summarizer.service.set_summary.assert_not_awaited()
         assert record.call_args.kwargs["status"] == "error"
 
     async def test_without_a_model_nothing_happens(self, summarizer):
@@ -187,7 +188,7 @@ class TestMaybeSummarize:
 
     async def test_at_the_threshold_summarizes(self, summarizer):
         summarizer.contexts.get = AsyncMock(return_value=_context())
-        summarizer.contexts.set_summary = AsyncMock()
+        summarizer.service.set_summary = AsyncMock()
         summarizer.messages.count_by_context = AsyncMock(return_value=10)
         summarizer.messages.find_by_context = AsyncMock(return_value=_messages(("user", "Bonjour")))
 
@@ -197,7 +198,7 @@ class TestMaybeSummarize:
             result = await summarizer.it.maybe_summarize("ctx-1")
 
         assert result == "L'utilisateur prépare ses courses."
-        summarizer.contexts.set_summary.assert_awaited_once()
+        summarizer.service.set_summary.assert_awaited_once()
 
     async def test_counts_from_the_last_summary(self, summarizer):
         covered_up_to = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)

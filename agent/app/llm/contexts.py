@@ -38,6 +38,7 @@ from app.db.context_model import ContextStatus, ConversationContext
 from app.db.context_repository import context_repo
 from app.db.message_repository import message_repo
 from app.db.models import DECISION_ROLE
+from app.domain.conversation.contexts import context_service
 from app.domain.conversation.service import message_service
 from app.llm.client import client_for
 from app.llm.models import UTILITY, effort_kwargs, model_for
@@ -335,7 +336,7 @@ async def _matched(existing, reason: str, *, moved: bool = False) -> dict:
     # What keeps a thread from going dormant, and what wakes one that has (MAG-12).
     # Best-effort like the rest: the thread is resolved either way.
     try:
-        await context_repo.touch(str(existing.id))
+        await context_service.touch(str(existing.id))
     except Exception as e:
         logger.warning(f"Could not mark context {existing.id} as spoken in: {e}")
     # The summary travels with the event: the Mind panel replaces the whole context when
@@ -351,7 +352,7 @@ async def _matched(existing, reason: str, *, moved: bool = False) -> dict:
 
 
 async def _created(user_id: str, label: str, reason: str) -> dict:
-    ctx = await context_repo.create(user_id, label)
+    ctx = await context_service.create(user_id, label)
     logger.info(f"Context routing: opened '{label}' ({ctx.id}) — {reason}")
     return {"action": "created", "id": str(ctx.id), "label": label, "status": "active", "summary": None}
 

@@ -123,6 +123,7 @@ class TestContextRouterIsolation:
 
         with (
             patch("app.llm.contexts.context_repo", context_repo),
+            patch("app.llm.contexts.context_service", context_repo),
             patch("app.llm.contexts.message_repo", message_repo),
             patch("app.llm.contexts.message_service", message_repo),
             caplog.at_level("WARNING", logger="app.llm.contexts"),
@@ -141,6 +142,7 @@ class TestContextRouterIsolation:
 
         with (
             patch("app.llm.contexts.context_repo", context_repo),
+            patch("app.llm.contexts.context_service", context_repo),
             patch("app.llm.contexts.message_repo", message_repo),
             patch("app.llm.contexts.message_service", message_repo),
         ):
@@ -155,6 +157,7 @@ class TestContextRouterIsolation:
 
         with (
             patch("app.llm.contexts.context_repo", context_repo),
+            patch("app.llm.contexts.context_service", context_repo),
             patch("app.llm.contexts.message_repo", message_repo),
             patch("app.llm.contexts.message_service", message_repo),
         ):

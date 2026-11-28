@@ -33,7 +33,7 @@ def _gateway(cls):
 
 async def _prompt(gateway, module: str, **kwargs) -> list[dict]:
     with (
-        patch("app.llm.contexts.context_repo") as contexts,
+        patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
         patch("app.prompt_sources.skill_index") as skills,
     ):
         contexts.find_active = AsyncMock(return_value=[])

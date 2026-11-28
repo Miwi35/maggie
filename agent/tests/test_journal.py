@@ -295,7 +295,7 @@ class TestTheTraceOfEachRun:
         gateway = run.gateway()
         with (
             patch("app.llm.gateway.run_tool_loop", new=loop),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         ):
             contexts.find_active = AsyncMock(return_value=[])

@@ -79,7 +79,7 @@ class TestChatSystemPrompt:
         await instruction_repo.store("user-1", TUTOIE, kind=InstructionKind.BEHAVIOR)
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -94,7 +94,7 @@ class TestChatSystemPrompt:
         await instruction_repo.store("user-1", PLANNING_RULE, kind=InstructionKind.PLANNING)
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -110,7 +110,7 @@ class TestChatSystemPrompt:
         await instruction_repo.store("user-1", TUTOIE, kind=InstructionKind.BEHAVIOR)
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -130,7 +130,7 @@ class TestProactionSystemPrompt:
         await instruction_repo.store("user-1", TUTOIE, kind=InstructionKind.BEHAVIOR)
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -144,7 +144,7 @@ class TestProactionSystemPrompt:
 
     async def test_nothing_stored_leaves_the_prompt_as_it_was(self, agent_db):
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])
