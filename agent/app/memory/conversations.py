@@ -262,7 +262,7 @@ async def record_thread(
 async def _record(service: MemoryService, user_id: str, context_id: str | None, last: Any) -> None:
     from app.db.context_repository import context_repo
     from app.db.message_repository import message_repo
-    from app.user_timezone import resolve_user_timezone
+    from app.domain.user.timezone import resolve_user_timezone
 
     tz = await resolve_user_timezone(user_id)
     if context_id:

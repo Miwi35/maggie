@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.container import Container
-from app.llm.fake import FakeMessage, FakeStream, FakeTextBlock, FakeUsage
+from app.providers.fake_llm import FakeMessage, FakeStream, FakeTextBlock, FakeUsage
 from app.llm.streaming import StreamingGateway
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with

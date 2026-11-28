@@ -20,10 +20,10 @@ from datetime import date
 from app.db.context_repository import context_repo
 from app.db.memory_repository import memory_repo
 from app.db.message_repository import message_repo
+from app.domain.user.timezone import resolve_user_timezone
 from app.memory import conversations, fiches, paths
 from app.memory.service import MemoryService, memory_service
 from app.memory.ulid import is_ulid
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

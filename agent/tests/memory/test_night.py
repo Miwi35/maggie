@@ -99,7 +99,7 @@ def wired(chat_db, env):
     conversations._locks.clear()
     paris = AsyncMock(return_value=PARIS)
     with (
-        patch("app.user_timezone.resolve_user_timezone", paris),
+        patch("app.domain.user.timezone.resolve_user_timezone", paris),
         patch("app.memory.night.resolve_user_timezone", paris),
         patch("app.memory.night.resolve_user_email", AsyncMock(return_value=None)),
         patch("app.memory.encoder.resolve_user_timezone", paris),

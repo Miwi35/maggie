@@ -9,7 +9,7 @@ import pytest
 
 from app.container import container
 from app.domain.approvals.errors import ApprovalNotPending
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.message_reply import (
     HEADER,
     ReplyTo,

@@ -10,8 +10,8 @@ import logging
 import anthropic
 
 from app.config import settings
-from app.llm.fake import FakeAnthropicClient
-from app.user_timezone import is_technical_account
+from app.domain.user.timezone import is_technical_account
+from app.providers.fake_llm import FakeAnthropicClient
 
 logger = logging.getLogger(__name__)
 

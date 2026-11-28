@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.container import container
 from app.db.models import Message
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.questions import asked_question, blocks_of, handle_ask_owner
 from app.llm.runner import run_tool_loop
 from app.llm.tools import ToolRouter

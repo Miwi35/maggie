@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     # The longest text one voice message may say: about four minutes spoken.
     voice_message_max_chars: int = 4000
 
-    # Token of the e2e-only surface (`app/e2e.py`), the same `E2E_LOGIN_TOKEN` the API's
+    # Token of the e2e-only surface (`app/api/e2e_routes.py`), the same `E2E_LOGIN_TOKEN` the API's
     # test login takes. Empty keeps it closed even under TTS_PROVIDER=fake.
     e2e_login_token: str = ""
 

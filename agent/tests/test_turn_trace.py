@@ -11,7 +11,7 @@ import pytest
 
 from app.config import settings
 from app.db.journal_repository import journal_repo
-from app.llm.fake import FakeMessage, FakeStream, FakeTextBlock, FakeToolUseBlock, FakeUsage
+from app.providers.fake_llm import FakeMessage, FakeStream, FakeTextBlock, FakeToolUseBlock, FakeUsage
 from app.redaction import MASK
 from app.runtime.trace import TracingToolRouter
 from tests.test_streaming import TestSummaryTrigger

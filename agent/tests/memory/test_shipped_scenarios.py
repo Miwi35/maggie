@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.llm.fake import FakeAnthropicClient
+from app.providers.fake_llm import FakeAnthropicClient
 from app.llm.runner import run_tool_loop
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry

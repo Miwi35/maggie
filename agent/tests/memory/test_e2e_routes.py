@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.e2e import setup_e2e
+from app.api.e2e_routes import setup_e2e
 from app.memory.bucket import FakeBucket
 from app.memory.service import MemoryService
 from tests.memory.conftest import USER_A, USER_B, fiche
@@ -23,8 +23,8 @@ ROUTES = [
 
 
 def app_for(monkeypatch, provider: str) -> FastAPI:
-    monkeypatch.setattr("app.e2e.settings.tts_provider", provider)
-    monkeypatch.setattr("app.e2e.settings.e2e_login_token", TOKEN)
+    monkeypatch.setattr("app.api.e2e_routes.settings.tts_provider", provider)
+    monkeypatch.setattr("app.api.e2e_routes.settings.e2e_login_token", TOKEN)
     app = FastAPI()
     setup_e2e(app)
     return app
@@ -32,7 +32,7 @@ def app_for(monkeypatch, provider: str) -> FastAPI:
 
 @pytest.fixture()
 def client(monkeypatch, env):
-    monkeypatch.setattr("app.e2e.memory_service", env.service)
+    monkeypatch.setattr("app.api.e2e_routes.memory_service", env.service)
     with TestClient(app_for(monkeypatch, "fake")) as c:
         yield c
 
@@ -52,7 +52,7 @@ def test_they_need_the_token(client, method, url):
 
 
 def test_they_refuse_a_service_that_is_not_the_fake_bucket(monkeypatch, memory_db, tmp_path):
-    monkeypatch.setattr("app.e2e.memory_service", MemoryService(None, tmp_path))
+    monkeypatch.setattr("app.api.e2e_routes.memory_service", MemoryService(None, tmp_path))
     with TestClient(app_for(monkeypatch, "fake")) as c:
         assert c.put("/e2e/memory/outage", headers=HEADERS, json={"down": True}).status_code == 409
 
@@ -136,7 +136,7 @@ def test_the_night_route_carries_the_pass_to_its_end_and_returns_its_account(cli
     running = SimpleNamespace(status="running", night="2026-10-14", calls=3, report={})
     done = SimpleNamespace(status="done", night="2026-10-14", calls=5, report={"cartes": ["a"]})
     night = AsyncMock(side_effect=[running, running, done])
-    monkeypatch.setattr("app.e2e.memory_night", SimpleNamespace(run=night))
+    monkeypatch.setattr("app.api.e2e_routes.memory_night", SimpleNamespace(run=night))
 
     response = client.post(f"/e2e/memory/{USER_A}/night", headers=HEADERS)
 
@@ -147,6 +147,6 @@ def test_the_night_route_carries_the_pass_to_its_end_and_returns_its_account(cli
 
 
 def test_the_night_route_says_so_when_there_is_nothing_to_run(client, monkeypatch):
-    monkeypatch.setattr("app.e2e.memory_night", SimpleNamespace(run=AsyncMock(return_value=None)))
+    monkeypatch.setattr("app.api.e2e_routes.memory_night", SimpleNamespace(run=AsyncMock(return_value=None)))
 
     assert client.post(f"/e2e/memory/{USER_A}/night", headers=HEADERS).json() == {"status": "none"}

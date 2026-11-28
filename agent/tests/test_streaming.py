@@ -11,7 +11,7 @@ import pytest
 from app.container import Container, container
 from app.config import settings
 from app.db.context_model import ContextStatus
-from app.llm.fake import FakeMessage, FakeStream, FakeTextBlock, FakeToolUseBlock, FakeUsage
+from app.providers.fake_llm import FakeMessage, FakeStream, FakeTextBlock, FakeToolUseBlock, FakeUsage
 from app.llm.streaming import StreamingGateway
 from app.llm.tool_failures import tool_result_status
 from app.memory.agent_memory import MemoryBlocks
@@ -736,7 +736,7 @@ class TestWebSearchStreamed:
 
     @classmethod
     def _gateway(cls, steps=None):
-        from app.llm.fake import FakeCitation, FakeCitedTextBlock, FakeServerToolUseBlock, FakeWebSearchResultBlock
+        from app.providers.fake_llm import FakeCitation, FakeCitedTextBlock, FakeServerToolUseBlock, FakeWebSearchResultBlock
 
         steps = steps or [
             FakeMessage(
@@ -848,7 +848,7 @@ class TestWebSearchStreamed:
         gw.tool_router.call_tool.assert_not_called()
 
     async def test_a_sources_line_the_model_wrote_is_not_doubled(self):
-        from app.llm.fake import FakeCitation, FakeCitedTextBlock
+        from app.providers.fake_llm import FakeCitation, FakeCitedTextBlock
 
         written = f"Du 17 octobre.\n\nSource : education.gouv.fr — {self.PAGE}"
         gw, _ = self._gateway(
@@ -881,7 +881,7 @@ class TestWebSearchStreamed:
         assert stored["content"] == "Rien de fiable trouvé."
 
     async def test_a_paused_turn_is_sent_back_to_go_on(self):
-        from app.llm.fake import FakeServerToolUseBlock
+        from app.providers.fake_llm import FakeServerToolUseBlock
 
         gw, sent = self._gateway(
             [

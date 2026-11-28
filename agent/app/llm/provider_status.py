@@ -16,8 +16,8 @@ import anthropic
 
 from app.config import settings
 from app.db.provider_state_repository import provider_state_repo
+from app.domain.user.timezone import resolve_user_timezone
 from app.mcp.client import mcp_client
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

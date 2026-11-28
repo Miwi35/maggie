@@ -22,7 +22,7 @@ from app.db.message_repository import message_repo
 from app.config import settings
 from app.db.models import Message
 from app.llm.contexts import route_message
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.history import build_history
 
 OWNER = "user-1"

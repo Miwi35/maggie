@@ -19,6 +19,7 @@ from typing import Literal
 from app.db.instruction_model import InstructionKind
 from app.db.instruction_repository import instruction_repo
 from app.db.message_repository import message_repo
+from app.domain.proactions.verdict import VERDICT_TOOL_NAME
 from app.llm.client import client_for
 from app.llm.dry_run import is_read_only
 from app.llm.envelope import DATA_TAG
@@ -30,7 +31,6 @@ from app.policy.engine import Mode, policy_engine
 from app.policy.hold import hold_for_approval
 from app.policy.origin import OWNER_MESSAGE
 from app.policy.summary import NOT_FOUND_REASON
-from app.domain.proactions.verdict import VERDICT_TOOL_NAME
 
 logger = logging.getLogger(__name__)
 

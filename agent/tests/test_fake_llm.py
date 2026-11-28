@@ -24,12 +24,12 @@ from app.container import Container
 from app.memory.recall_plan import SYSTEM_PROMPT
 from app.config import Settings
 from app.db.context_model import ContextStatus, ConversationContext
-from app.llm import fake as fake_module
+from app.providers import fake_llm as fake_module
 from app.llm.claim_guard import claims_learning
 from app.llm.client import create_llm_client, llm_configured
 from app.llm.contexts import active_contexts_section
 from app.llm.directives import HEADER
-from app.llm.fake import (
+from app.providers.fake_llm import (
     DEFAULT_FIXTURES_DIR,
     FakeAnthropicClient,
     FakeTextBlock,

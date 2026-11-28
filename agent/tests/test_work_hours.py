@@ -8,7 +8,7 @@ import pytest
 from tests.prompt_helpers import system_prompt_with, stub_system_prompt
 from app.skills.index import MOMENT_CHAT
 from app.container import Container
-from app.work_hours import IN_WORK_HOURS_LINE, OUT_OF_WORK_HOURS_LINE, in_work_hours, work_hours_line
+from app.domain.user.work_hours import IN_WORK_HOURS_LINE, OUT_OF_WORK_HOURS_LINE, in_work_hours, work_hours_line
 
 PARIS = ZoneInfo("Europe/Paris")
 NEW_YORK = ZoneInfo("America/New_York")

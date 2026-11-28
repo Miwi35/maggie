@@ -15,7 +15,7 @@ import yaml
 
 from app.container import Container
 from app.error_tracking import CLAIM_UNBACKED
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.claim_guard import (
     REMINDER_SIGNAL,
     SCHEDULE_TOOL,

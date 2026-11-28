@@ -233,7 +233,7 @@ class TestFakeLlmScenario:
     )
 
     async def _deliver(self, skill: Skill) -> str:
-        from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+        from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 
         gateway = _gateway()
         gateway.client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
@@ -272,7 +272,7 @@ class TestFileCorrectedScenario:
         )
 
     async def _deliver(self, skill: Skill) -> str:
-        from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+        from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 
         gateway = _gateway()
         gateway.client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)

@@ -13,12 +13,12 @@ from app.db.context_model import ContextStatus, ConversationContext
 from app.db.context_repository import context_repo
 from app.db.instruction_model import InstructionKind
 from app.db.instruction_repository import instruction_repo
-from app import user_timezone
+from app.domain.user import timezone as user_timezone
 from app.domain.proactions import api as proactions_api_module
 from app.domain.proactions.api import Proaction, ProactionApiUnreachable
 from app.background import scheduler
 from app.background.scheduler import next_planning_time, plan_user, planning_agenda, planning_schedule
-from app.user_timezone import resolve_user_timezone
+from app.domain.user.timezone import resolve_user_timezone
 from tests.fake_proaction_api import FakeProactionApi
 
 

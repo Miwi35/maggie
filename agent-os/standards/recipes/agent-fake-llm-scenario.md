@@ -1,7 +1,7 @@
 # Add a fake-LLM scenario
 
 **When**: an e2e step (Playwright or Maestro) talks to Maggie and needs a deterministic answer through the real tool loop (`LLM_PROVIDER=fake`). Not for judging her wording or tool choice: that is a prompt-lab scenario, see `agent-behaviour-change.md`. The journey itself: `e2e-web-journey.md` / `e2e-mobile-journey.md`.
-**Reference**: MAG-639 (`3119c9da6`) — `agent/fixtures/fake-llm/97-move-meal-by-name.yaml`, its test in `agent/tests/test_fake_llm.py` (`test_the_meal_scenario_looks_it_up_by_title_then_moves_it_on_the_id_found`), the journey `e2e/web/tests/meals-chat-move.spec.ts`. Format: `agent/fixtures/fake-llm/README.md`; reader: `agent/app/llm/fake.py`.
+**Reference**: MAG-639 (`3119c9da6`) — `agent/fixtures/fake-llm/97-move-meal-by-name.yaml`, its test in `agent/tests/test_fake_llm.py` (`test_the_meal_scenario_looks_it_up_by_title_then_moves_it_on_the_id_found`), the journey `e2e/web/tests/meals-chat-move.spec.ts`. Format: `agent/fixtures/fake-llm/README.md`; reader: `agent/app/providers/fake_llm.py`.
 
 ## Steps
 1. `agent/fixtures/fake-llm/<NN>-<slug>.yaml` — pick `NN` so it wins over broader scenarios (first match in file-name order). Header comment: the sentence, the ticket, what the run proves. Then `name`, `description`, `match`, `turns`.

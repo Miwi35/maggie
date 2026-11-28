@@ -6,8 +6,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app import user_timezone
-from app.user_timezone import TIMEZONE_FRESH_SECONDS, resolve_user_timezone
+from app.domain.user import timezone as user_timezone
+from app.domain.user.timezone import TIMEZONE_FRESH_SECONDS, resolve_user_timezone
 
 NEW_YORK = ZoneInfo("America/New_York")
 TOKYO = ZoneInfo("Asia/Tokyo")

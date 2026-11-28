@@ -5,14 +5,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.schemas import ChatRequest, ChatResponse
 from app.auth import get_current_user_id, require_proaction_trigger
+from app.background.proaction_consumer import execute_proaction
+from app.background.scheduler import generate_proactions
 from app.container import container
 from app.db.journal_model import PLANNING, PROACTION
 from app.db.journal_repository import journal_repo
 from app.domain.conversation.service import message_service
-from app.llm.context_summary import context_summarizer
 from app.domain.proactions import api as proactions_api
-from app.background.proaction_consumer import execute_proaction
-from app.background.scheduler import generate_proactions
+from app.llm.context_summary import context_summarizer
 
 logger = logging.getLogger(__name__)
 

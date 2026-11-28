@@ -58,7 +58,7 @@ async def resolve_user_timezone(user_id: str) -> ZoneInfo:
 
 async def resolve_work_hours(user_id: str) -> dict:
     """The working hours read with the timezone (`workStartTime`, `workEndTime`, `workDays`), from the same
-    fresh read. Never read: an empty dict, which `app.work_hours` takes as the defaults."""
+    fresh read. Never read: an empty dict, which `app.domain.user.work_hours` takes as the defaults."""
     await resolve_user_timezone(user_id)
     return known_work_hours.get(user_id, {})
 

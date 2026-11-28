@@ -11,7 +11,7 @@ from app.llm.gateway import LLMGateway
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with
 from app.background.scheduler import daily_planning_prompt
-from app.trips import (
+from app.domain.trips import (
     REPLAN_SUMMARY,
     RETIRED_CHECK_SUMMARY_PREFIX,
     is_retired_trip_check,

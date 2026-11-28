@@ -13,7 +13,7 @@ import pytest
 from app.db.context_model import ConversationContext
 from app.db.context_repository import context_repo
 from app.db.models import Message
-from app.llm.fake import FakeAnthropicClient
+from app.providers.fake_llm import FakeAnthropicClient
 from app.memory import carte as carte_mod
 from app.memory import conversations, encoder
 from app.memory.encoder import PassageEncoder, parse_proposal
@@ -86,7 +86,7 @@ def usage(chat_db, env):
     conversations._locks.clear()
     paris = AsyncMock(return_value=PARIS)
     with (
-        patch("app.user_timezone.resolve_user_timezone", paris),
+        patch("app.domain.user.timezone.resolve_user_timezone", paris),
         patch("app.memory.encoder.resolve_user_timezone", paris),
         patch("app.memory.encoder.record_llm_usage") as usage,
         patch.object(conversations, "memory_service", env.service),
@@ -589,7 +589,7 @@ class TestTheE2eRoute:
     """The journey cannot wait for the clock: the stack's one is nearly frozen (MAG-234), so the route runs the pass at a later instant."""
 
     async def test_it_encodes_the_threads_of_the_user_that_just_went_quiet_in_the_stack_clock(self, env, chat_db):
-        from app import e2e
+        from app.api import e2e_routes as e2e
 
         context_id = exchange(chat_db, when=datetime.now(UTC) - timedelta(seconds=30))
         encode = PassageEncoder(service=env.service)
@@ -607,10 +607,10 @@ class TestTheE2eRoute:
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
 
-        from app.e2e import setup_e2e
+        from app.api.e2e_routes import setup_e2e
 
-        monkeypatch.setattr("app.e2e.settings.tts_provider", "fake")
-        monkeypatch.setattr("app.e2e.settings.e2e_login_token", "token-for-the-test")
+        monkeypatch.setattr("app.api.e2e_routes.settings.tts_provider", "fake")
+        monkeypatch.setattr("app.api.e2e_routes.settings.e2e_login_token", "token-for-the-test")
         app = FastAPI()
         setup_e2e(app)
 

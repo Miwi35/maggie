@@ -436,7 +436,7 @@ web:
     areas: [chat, dashboard]
     paths:
       - 'agent/app/runtime/loop.py'
-      - 'agent/app/llm/fake.py'
+      - 'agent/app/providers/fake_llm.py'
       - 'agent/fixtures/fake-llm/97-model-overloaded-once.yaml'
   e2e/web/tests/chat-stream-cut.spec.ts:
     areas: [chat, dashboard]
@@ -476,14 +476,14 @@ web:
     paths:
       - 'agent/app/memory/**'
       - 'agent/app/background/scheduler.py'
-      - 'agent/app/e2e.py'
+      - 'agent/app/api/e2e_routes.py'
       - 'agent/fixtures/fake-llm/*-memory-*.yaml'
   e2e/web/tests/memory-night.spec.ts:
     areas: [chat, dashboard]
     paths:
       - 'agent/app/memory/**'
       - 'agent/app/background/scheduler.py'
-      - 'agent/app/e2e.py'
+      - 'agent/app/api/e2e_routes.py'
       - 'agent/fixtures/fake-llm/*-memory-*.yaml'
       - 'agent/fixtures/fake-llm/09-context-router-night-lyon.yaml'
   e2e/web/tests/memory-habits.spec.ts:
@@ -491,7 +491,7 @@ web:
     paths:
       - 'agent/app/memory/**'
       - 'agent/app/background/scheduler.py'
-      - 'agent/app/e2e.py'
+      - 'agent/app/api/e2e_routes.py'
       - 'agent/fixtures/fake-llm/*-memory-*.yaml'
   e2e/web/tests/chat-approvals.spec.ts:
     areas: [chat, interruptions, calendar, realtime]
@@ -651,7 +651,7 @@ web:
   e2e/web/tests/agenda-daily-trips.spec.ts:
     areas: [calendar, notification]
     paths:
-      - 'agent/app/trips.py'
+      - 'agent/app/domain/trips.py'
       - 'agent/app/background/**'
       - 'agent/fixtures/fake-llm/06-*.yaml'
   e2e/web/tests/agenda-periods.spec.ts:

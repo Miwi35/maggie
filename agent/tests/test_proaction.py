@@ -9,7 +9,7 @@ import respx
 
 from app.container import Container, container
 from app.db.context_model import ContextStatus
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.gateway import LLMGateway
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry

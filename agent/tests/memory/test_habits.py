@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from app.config import settings
 from app.db.memory_night_repository import memory_night_repo
-from app.llm.fake import FakeAnthropicClient
+from app.providers.fake_llm import FakeAnthropicClient
 from app.memory import carte as carte_mod
 from app.memory import fiches, habits
 from app.memory.night import summary_line

@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app import user_timezone
+from app.domain.user import timezone as user_timezone
 from app.container import Container
 from app.db.context_model import ContextStatus, ConversationContext
 from app.db.context_repository import context_repo
@@ -27,7 +27,7 @@ from app.llm.last_exchange import last_exchange_section
 from app.mcp.client import mcp_client
 from app.memory.agent_memory import AgentMemory, MemoryBlocks
 from app.skills.index import skill_index
-from app.user_timezone import resolve_user_timezone, resolve_work_hours
+from app.domain.user.timezone import resolve_user_timezone, resolve_work_hours
 
 SNAPSHOT = Path(__file__).parent / "fixtures" / "system_prompts.json"
 NOW = datetime(2026, 11, 22, 10, 30, tzinfo=UTC)

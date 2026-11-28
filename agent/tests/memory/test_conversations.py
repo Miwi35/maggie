@@ -218,7 +218,7 @@ class TestRecord:
             patch.object(conversations, "memory_service", env.service),
             patch("app.db.message_repository.message_repo.find_by_context", AsyncMock(return_value=[question])),
             patch("app.db.context_repository.context_repo.get", AsyncMock(return_value=SimpleNamespace(label="Cadeau pour Françoise"))),
-            patch("app.user_timezone.resolve_user_timezone", AsyncMock(return_value=PARIS)),
+            patch("app.domain.user.timezone.resolve_user_timezone", AsyncMock(return_value=PARIS)),
         ):
             await conversations.record(answer)
 

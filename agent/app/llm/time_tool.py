@@ -14,9 +14,9 @@ import json
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from app.domain.user.timezone import resolve_user_timezone
 from app.llm.time_places import PlaceError, resolve_place
 from app.personality.engine import DAYS_FR
-from app.user_timezone import resolve_user_timezone
 
 MONTHS_FR = [
     "janvier",

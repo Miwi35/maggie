@@ -5,6 +5,7 @@ import time as time_module
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from app.background.proaction_publisher import publish_proaction
 from app.config import settings
 from app.container import container
 from app.db.context_model import ContextStatus, ConversationContext
@@ -16,19 +17,18 @@ from app.db.memory_night_repository import DONE
 from app.db.message_repository import message_repo
 from app.domain.approvals.pending import pending_action_service
 from app.domain.conversation.contexts import context_service
+from app.domain.proactions import api as proactions_api
+from app.domain.proactions.legacy import migrate_legacy_proactions
+from app.domain.rendezvous import sync_rendezvous
+from app.domain.trips import planning_trips_rules
+from app.domain.user.timezone import resolve_user_timezone
 from app.llm.context_summary import context_summarizer
 from app.llm.gateway import LLMGateway
 from app.llm.style_synthesis import style_synthesizer
 from app.mcp.client import mcp_client
 from app.memory.encoder import memory_encoder
 from app.memory.night import memory_night
-from app.domain.proactions import api as proactions_api
-from app.domain.proactions.legacy import migrate_legacy_proactions
-from app.background.proaction_publisher import publish_proaction
-from app.rendezvous import sync_rendezvous
-from app.trips import planning_trips_rules
 from app.tts.voice_message import purge_voice_messages
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

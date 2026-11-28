@@ -17,6 +17,7 @@ from app.db.journal_repository import journal_repo
 from app.db.message_repository import message_repo
 from app.db.models import NOTHING_SAID, Message
 from app.domain.conversation.service import message_service
+from app.domain.user.timezone import resolve_user_timezone
 from app.error_tracking import capture_error
 from app.llm.client import client_for
 from app.llm.context_summary import context_summarizer
@@ -53,7 +54,6 @@ from app.runtime.loop import (
 from app.runtime.system_prompt import SystemPrompt
 from app.runtime.trace import TracingToolRouter
 from app.skills.index import MOMENT_CHAT
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

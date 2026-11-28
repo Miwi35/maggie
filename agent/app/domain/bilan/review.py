@@ -1,5 +1,5 @@
 """The evening review on the agent's side (MAG-749): the prompt of the proactions laid down for it from the
-user's settings (`app/rendezvous.py`, MAG-787) and the block that draws its card (MAG-826). The conversation
+user's settings (`app/domain/rendezvous.py`, MAG-787) and the block that draws its card (MAG-826). The conversation
 itself is the skill `bilan-soir` (`app/skills/bilan-soir.md`); the state is the API's `activity-status/bilan`."""
 
 from datetime import date

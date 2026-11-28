@@ -11,7 +11,7 @@ import pytest
 
 from app.config import settings
 from app.container import container
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.models import RECALL_PLAN, model_for
 from app.memory import recall_plan as module
 from app.memory.agent_memory import AgentMemory

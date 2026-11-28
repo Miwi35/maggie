@@ -10,7 +10,7 @@ from app.container import container
 from app.agents.delegate import handle_delegate
 from app.agents.registry import SubagentDefinition, SubagentRegistry, parse_subagent
 from app.config import settings
-from app.llm.fake import FakeAnthropicClient, FakeCitation, FakeCitedTextBlock, parse_scenario
+from app.providers.fake_llm import FakeAnthropicClient, FakeCitation, FakeCitedTextBlock, parse_scenario
 from app.llm.runner import run_tool_loop
 from app.llm.web_search import (
     MAX_SOURCES,

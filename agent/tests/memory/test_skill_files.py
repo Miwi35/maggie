@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.db.memory_index_repository import memory_outbox_repo
 from app.db.skill_model import Skill
 from app.db.skill_repository import skill_repo
-from app.e2e import setup_e2e
+from app.api.e2e_routes import setup_e2e
 from app.memory import paths
 from app.memory.bucket import BucketUnavailable, FakeBucket
 from app.memory.service import MemoryService
@@ -343,10 +343,10 @@ class TestE2eRoutes:
 
     @pytest.fixture()
     def client(self, monkeypatch, skills):
-        monkeypatch.setattr("app.e2e.settings.tts_provider", "fake")
-        monkeypatch.setattr("app.e2e.settings.e2e_login_token", self.TOKEN)
-        monkeypatch.setattr("app.e2e.memory_service", MemoryService(skills.bucket, skills.root))
-        monkeypatch.setattr("app.e2e.skill_files", skills.files)
+        monkeypatch.setattr("app.api.e2e_routes.settings.tts_provider", "fake")
+        monkeypatch.setattr("app.api.e2e_routes.settings.e2e_login_token", self.TOKEN)
+        monkeypatch.setattr("app.api.e2e_routes.memory_service", MemoryService(skills.bucket, skills.root))
+        monkeypatch.setattr("app.api.e2e_routes.skill_files", skills.files)
         app = FastAPI()
         setup_e2e(app)
         with TestClient(app) as c:

@@ -12,8 +12,8 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.auth import TECHNICAL_ACCOUNT_EMAILS
-from app.bilan import BILAN_PROMPT, BILAN_SUMMARY, RETIRED_RELANCE_SUMMARY
 from app.config import settings
+from app.domain.bilan.review import BILAN_PROMPT, BILAN_SUMMARY, RETIRED_RELANCE_SUMMARY
 from app.domain.proactions import api as proactions_api
 from app.domain.proactions.api import Proaction
 

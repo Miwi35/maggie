@@ -11,8 +11,8 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.domain.trips import is_silent_trip_run
 from app.mcp.client import NO_RESPONSE_ERROR, mcp_client
-from app.trips import is_silent_trip_run
 
 logger = logging.getLogger(__name__)
 

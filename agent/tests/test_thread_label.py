@@ -15,7 +15,7 @@ import pytest
 from app.container import Container
 from app.db.context_repository import context_repo
 from app.db.message_repository import message_repo
-from app.llm.fake import FakeMessage, FakeStream, FakeTextBlock, FakeUsage
+from app.providers.fake_llm import FakeMessage, FakeStream, FakeTextBlock, FakeUsage
 from app.llm.gateway import LLMGateway
 from app.llm.history import build_history, label_settled, strip_thread_label
 from app.llm.streaming import StreamingGateway

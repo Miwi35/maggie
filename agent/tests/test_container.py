@@ -10,7 +10,7 @@ import app
 import app.api.chat_routes as routes
 from app.config import settings
 from app.container import Container, container
-from app.llm.fake import FakeAnthropicClient
+from app.providers.fake_llm import FakeAnthropicClient
 
 APP_DIR = Path(app.__file__).parent
 
