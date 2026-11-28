@@ -25,8 +25,8 @@ from app.llm.claim_guard import ClaimGuard, Verdict
 from app.llm.contexts import _ask_router
 from app.llm.turns import TurnRunner
 from app.mcp.client import McpClient
-from app.proactions.api import Proaction
-from app.queue import proaction_consumer
+from app.domain.proactions.api import Proaction
+from app.background import proaction_consumer
 
 DSN = "https://public@glitchtip.example.com/1"
 # What the user said: it must never reach an event.

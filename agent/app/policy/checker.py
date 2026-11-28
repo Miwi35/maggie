@@ -30,7 +30,7 @@ from app.policy.engine import Mode, policy_engine
 from app.policy.hold import hold_for_approval
 from app.policy.origin import OWNER_MESSAGE
 from app.policy.summary import NOT_FOUND_REASON
-from app.proactions.verdict import VERDICT_TOOL_NAME
+from app.domain.proactions.verdict import VERDICT_TOOL_NAME
 
 logger = logging.getLogger(__name__)
 

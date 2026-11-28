@@ -2,8 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 
-from app.proactions.triage import Delivery, decide
-from app.proactions.verdict import Verdict, normalize_topic, read_verdict
+from app.domain.proactions.triage import Delivery, decide
+from app.domain.proactions.verdict import Verdict, normalize_topic, read_verdict
 
 NOW = datetime(2030, 11, 13, 10, 0, tzinfo=UTC)
 RESPONSE = "Votre enveloppe Loisirs est à 72 %, monsieur."

@@ -17,7 +17,7 @@ from app.llm.fake import FakeAnthropicClient
 from app.memory import carte as carte_mod
 from app.memory import conversations, encoder
 from app.memory.encoder import PassageEncoder, parse_proposal
-from app.queue import scheduler
+from app.background import scheduler
 from tests.memory.conftest import USER_A, USER_B
 
 SHIPPED = Path(__file__).resolve().parents[2] / "fixtures" / "fake-llm"
@@ -134,7 +134,7 @@ async def context(context_id: str):
 
 
 async def run(model: ScriptedModel, env, context_id: str, now: datetime = NOW):
-    with patch("app.queue.scheduler.memory_encoder", encoder_with(env, model)):
+    with patch("app.background.scheduler.memory_encoder", encoder_with(env, model)):
         return await scheduler.run_memory_encoding(now)
 
 
@@ -424,7 +424,7 @@ class TestWhenTheModelFails:
         model = ScriptedModel(RuntimeError("overloaded"), proposal())
         encode = encoder_with(env, model)
 
-        with patch("app.queue.scheduler.memory_encoder", encode):
+        with patch("app.background.scheduler.memory_encoder", encode):
             assert await scheduler.run_memory_encoding(NOW) == 0
             assert (await context(context_id)).encoded_up_to is None
             assert await scheduler.run_memory_encoding(NOW) == 1
@@ -436,7 +436,7 @@ class TestWhenTheModelFails:
         model = ScriptedModel("[fake-llm] aucun scénario ne correspond")
         encode = encoder_with(env, model)
 
-        with patch("app.queue.scheduler.memory_encoder", encode):
+        with patch("app.background.scheduler.memory_encoder", encode):
             for _ in range(encoder.MAX_ATTEMPTS + 2):
                 assert await scheduler.run_memory_encoding(NOW) == 0
 
@@ -451,7 +451,7 @@ class TestWhenTheModelFails:
         await conversations.record_thread(USER_A, context_id, service=env.service)
 
         with (
-            patch("app.queue.scheduler.memory_encoder", encode),
+            patch("app.background.scheduler.memory_encoder", encode),
             patch.object(env.service, "write", AsyncMock(side_effect=OSError("disk full"))),
         ):
             for _ in range(encoder.MAX_ATTEMPTS + 2):
@@ -464,7 +464,7 @@ class TestWhenTheModelFails:
         context_id = exchange(chat_db)
         model = ScriptedModel("rien")
         encode = encoder_with(env, model)
-        with patch("app.queue.scheduler.memory_encoder", encode):
+        with patch("app.background.scheduler.memory_encoder", encode):
             for _ in range(encoder.MAX_ATTEMPTS):
                 await scheduler.run_memory_encoding(NOW)
             later = NOW + timedelta(minutes=5)
@@ -490,7 +490,7 @@ class TestWhenTheModelFails:
 
         with (
             patch.object(type(env.service), "enabled", new=False),
-            patch("app.queue.scheduler.memory_encoder", encode),
+            patch("app.background.scheduler.memory_encoder", encode),
         ):
             assert await scheduler.run_memory_encoding(NOW) == 0
 
@@ -544,7 +544,7 @@ class TestTheShippedScenario:
         encode = PassageEncoder(service=env.service)
         encode.client = FakeAnthropicClient(fixtures_dir=SHIPPED)
 
-        with patch("app.queue.scheduler.memory_encoder", encode):
+        with patch("app.background.scheduler.memory_encoder", encode):
             assert await scheduler.run_memory_encoding(NOW) == 1
 
         conversation = conversations.find_file(env.service, USER_A, context_id)
@@ -558,7 +558,7 @@ class TestTheShippedScenario:
         encode = PassageEncoder(service=env.service)
         encode.client = FakeAnthropicClient(fixtures_dir=SHIPPED)
 
-        with patch("app.queue.scheduler.memory_encoder", encode):
+        with patch("app.background.scheduler.memory_encoder", encode):
             assert await scheduler.run_memory_encoding(NOW) == 0
 
         assert fiche_files(env) == []
@@ -578,7 +578,7 @@ class TestOneUserOnly:
         mine = exchange(chat_db)
         theirs = exchange(chat_db, user_id=USER_B)
 
-        with patch("app.queue.scheduler.memory_encoder", encoder_with(env, ScriptedModel(proposal()))):
+        with patch("app.background.scheduler.memory_encoder", encoder_with(env, ScriptedModel(proposal()))):
             assert await scheduler.run_memory_encoding(NOW, user_id=USER_A) == 1
 
         assert (await context(mine)).encoded_up_to is not None
@@ -595,7 +595,7 @@ class TestTheE2eRoute:
         encode = PassageEncoder(service=env.service)
         encode.client = FakeAnthropicClient(fixtures_dir=SHIPPED)
 
-        with patch("app.queue.scheduler.memory_encoder", encode):
+        with patch("app.background.scheduler.memory_encoder", encode):
             assert await e2e.memory_encode(USER_A) == {"encoded": 1}
             assert await e2e.memory_encode(USER_A) == {"encoded": 0}
 

@@ -8,7 +8,7 @@ not told again.
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from app.proactions.verdict import Verdict
+from app.domain.proactions.verdict import Verdict
 
 KIND_REMINDER = "reminder"
 KIND_CHECK = "check"

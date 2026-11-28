@@ -15,9 +15,9 @@ from app.api.routes import router
 from app.auth import get_current_user_id
 from app.db.journal_model import JournalRun
 from app.db.journal_repository import RESULT_MAX_CHARS, journal_repo
-from app.proactions.api import Proaction
-from app.queue import scheduler
-from app.queue.proaction_consumer import execute_proaction
+from app.domain.proactions.api import Proaction
+from app.background import scheduler
+from app.background.proaction_consumer import execute_proaction
 
 INSTRUCTION = {"id": "ins-1", "content": "Tous les matins à 7 h, fais-moi le digest de ma journée.", "kind": "planning"}
 SCHEDULED = {
@@ -51,7 +51,7 @@ PLANNING_RESULT = {
 def paris(monkeypatch):
     zone = AsyncMock(return_value=ZoneInfo("Europe/Paris"))
     monkeypatch.setattr(scheduler, "resolve_user_timezone", zone)
-    monkeypatch.setattr("app.queue.proaction_consumer.resolve_user_timezone", zone)
+    monkeypatch.setattr("app.background.proaction_consumer.resolve_user_timezone", zone)
     monkeypatch.setattr(scheduler, "planning_agenda", AsyncMock(return_value=""))
 
 
@@ -72,11 +72,11 @@ def _gateway(result: dict | Exception) -> MagicMock:
 async def _execute(result: dict | Exception, proaction_id: str = SCHEDULED["id"]) -> dict:
     proaction = Proaction.from_api(SCHEDULED | {"id": proaction_id, "userId": "user-1", "status": "running"})
     with (
-        patch("app.queue.proaction_consumer.message_service") as messages,
-        patch("app.queue.proaction_consumer.proactions_api") as proactions,
-        patch("app.queue.proaction_consumer.publisher") as publisher,
-        patch("app.queue.proaction_consumer.context_summarizer") as summarizer,
-        patch("app.queue.proaction_consumer.notify_message", AsyncMock()),
+        patch("app.background.proaction_consumer.message_service") as messages,
+        patch("app.background.proaction_consumer.proactions_api") as proactions,
+        patch("app.background.proaction_consumer.publisher") as publisher,
+        patch("app.background.proaction_consumer.context_summarizer") as summarizer,
+        patch("app.background.proaction_consumer.notify_message", AsyncMock()),
         patch("app.digest.send_voice_message", AsyncMock(return_value=MagicMock(id="m1", audio=None))),
         patch("app.digest.resolve_user_timezone", AsyncMock(return_value=UTC)),
     ):

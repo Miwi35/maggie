@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from app import e2e, rendezvous
 from app.auth import RECETTE_ACCOUNT_EMAIL, SMOKE_ACCOUNT_EMAIL
 from app.bilan import BILAN_PROMPT, BILAN_SUMMARY, RETIRED_RELANCE_SUMMARY
-from app.proactions import api as proactions_api_module
+from app.domain.proactions import api as proactions_api_module
 from app.rendezvous import DIGEST_PROMPT, DIGEST_SUMMARY, sync_rendezvous
 from tests.fake_proaction_api import FakeProactionApi
 

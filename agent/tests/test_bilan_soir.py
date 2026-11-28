@@ -15,9 +15,9 @@ from app.llm.runner import run_tool_loop
 from app.llm.tool_blocks import replay
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry
-from app.proactions.api import Proaction
-from app.queue import proaction_consumer
-from app.queue.scheduler import daily_planning_prompt
+from app.domain.proactions.api import Proaction
+from app.background import proaction_consumer
+from app.background.scheduler import daily_planning_prompt
 from tests.fake_proaction_api import FakeProactionApi
 
 USER = "user-1"

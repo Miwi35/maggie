@@ -475,14 +475,14 @@ web:
     areas: [chat, dashboard]
     paths:
       - 'agent/app/memory/**'
-      - 'agent/app/queue/scheduler.py'
+      - 'agent/app/background/scheduler.py'
       - 'agent/app/e2e.py'
       - 'agent/fixtures/fake-llm/*-memory-*.yaml'
   e2e/web/tests/memory-night.spec.ts:
     areas: [chat, dashboard]
     paths:
       - 'agent/app/memory/**'
-      - 'agent/app/queue/scheduler.py'
+      - 'agent/app/background/scheduler.py'
       - 'agent/app/e2e.py'
       - 'agent/fixtures/fake-llm/*-memory-*.yaml'
       - 'agent/fixtures/fake-llm/09-context-router-night-lyon.yaml'
@@ -490,7 +490,7 @@ web:
     areas: [chat, dashboard]
     paths:
       - 'agent/app/memory/**'
-      - 'agent/app/queue/scheduler.py'
+      - 'agent/app/background/scheduler.py'
       - 'agent/app/e2e.py'
       - 'agent/fixtures/fake-llm/*-memory-*.yaml'
   e2e/web/tests/chat-approvals.spec.ts:
@@ -551,7 +551,7 @@ web:
   e2e/web/tests/agent-journal.spec.ts:
     areas: [settings]
     paths:
-      - 'agent/app/queue/scheduler.py'
+      - 'agent/app/background/scheduler.py'
       - 'agent/app/db/journal_*.py'
       - 'agent/fixtures/fake-llm/06-planning-journal.yaml'
   e2e/web/tests/agent-bank-statement.spec.ts:
@@ -566,7 +566,7 @@ web:
   e2e/web/tests/agent-digest.spec.ts:
     areas: [chat, settings, weather]
     paths:
-      - 'agent/app/queue/**'
+      - 'agent/app/background/**'
       - 'agent/app/skills/**'
       - 'agent/app/digest*.py'
       - 'agent/app/tts/voice_message.py'
@@ -652,7 +652,7 @@ web:
     areas: [calendar, notification]
     paths:
       - 'agent/app/trips.py'
-      - 'agent/app/queue/**'
+      - 'agent/app/background/**'
       - 'agent/fixtures/fake-llm/06-*.yaml'
   e2e/web/tests/agenda-periods.spec.ts:
     areas: [calendar]

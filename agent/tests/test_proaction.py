@@ -14,8 +14,8 @@ from app.llm.gateway import LLMGateway
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry
 from app.mcp.client import McpClient
-from app.proactions.api import Proaction, ProactionApiUnreachable
-from app.queue.proaction_consumer import execute_proaction
+from app.domain.proactions.api import Proaction, ProactionApiUnreachable
+from app.background.proaction_consumer import execute_proaction
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with, stub_system_prompt
 
@@ -304,7 +304,7 @@ async def _consume(
     checked_values: list[dict] | None = None,
 ):
     """Run the queue callback once over a claimed proaction whose gateway returns `result`."""
-    from app.queue.proaction_consumer import start_consumer
+    from app.background.proaction_consumer import start_consumer
 
     gateway_instance = MagicMock()
     if isinstance(result, Exception):
@@ -345,12 +345,12 @@ async def _consume(
         )
 
     with (
-        patch("app.queue.proaction_consumer.message_service") as messages,
-        patch("app.queue.proaction_consumer.proactions_api") as proactions,
-        patch("app.queue.proaction_consumer.publisher") as publisher,
-        patch("app.queue.proaction_consumer.context_summarizer") as summarizer,
+        patch("app.background.proaction_consumer.message_service") as messages,
+        patch("app.background.proaction_consumer.proactions_api") as proactions,
+        patch("app.background.proaction_consumer.publisher") as publisher,
+        patch("app.background.proaction_consumer.context_summarizer") as summarizer,
         container.override(llm_gateway=gateway_instance),
-        patch("app.queue.proaction_consumer.get_channel", return_value=channel),
+        patch("app.background.proaction_consumer.get_channel", return_value=channel),
     ):
         proactions.record = AsyncMock(side_effect=record)
         publisher.publish = AsyncMock()
@@ -395,8 +395,8 @@ class TestProactionConsumer:
         notify = AsyncMock()
 
         with (
-            patch("app.queue.proaction_consumer.run_digest", run),
-            patch("app.queue.proaction_consumer.notify_message", notify),
+            patch("app.background.proaction_consumer.run_digest", run),
+            patch("app.background.proaction_consumer.notify_message", notify),
         ):
             consumed = await _consume({"response": "unused", "tool_calls": []}, summary="Digest du matin")
 
@@ -410,7 +410,7 @@ class TestProactionConsumer:
     async def test_another_proaction_keeps_the_generic_path(self):
         run = AsyncMock()
 
-        with patch("app.queue.proaction_consumer.run_digest", run):
+        with patch("app.background.proaction_consumer.run_digest", run):
             consumed = await _consume({"response": "C'est l'heure.", "tool_calls": []}, summary="Rappel")
 
         run.assert_not_called()
@@ -500,16 +500,16 @@ class TestProactionConsumer:
         assert (data["status"], data["silent"]) == ("completed", True)
 
     async def test_a_summary_that_fails_does_not_turn_a_delivered_message_into_a_failure(self):
-        from app.queue.proaction_consumer import execute_proaction
+        from app.background.proaction_consumer import execute_proaction
 
         proaction = Proaction.from_api(API_PROACTION | {"status": "running"})
         gateway = MagicMock()
         gateway.proaction = AsyncMock(return_value={"response": "Pense au plombier.", "tool_calls": [], "context_id": "ctx-1"})
         with (
-            patch("app.queue.proaction_consumer.message_service") as messages,
-            patch("app.queue.proaction_consumer.proactions_api") as proactions,
-            patch("app.queue.proaction_consumer.publisher") as publisher,
-            patch("app.queue.proaction_consumer.context_summarizer") as summarizer,
+            patch("app.background.proaction_consumer.message_service") as messages,
+            patch("app.background.proaction_consumer.proactions_api") as proactions,
+            patch("app.background.proaction_consumer.publisher") as publisher,
+            patch("app.background.proaction_consumer.context_summarizer") as summarizer,
         ):
             messages.create = AsyncMock()
             proactions.record = AsyncMock(return_value=proaction)
@@ -551,7 +551,7 @@ class TestProactionTriage:
             "tool_calls": [_verdict_call(impact="low", evidence="weak", topic="garage")],
         }
 
-        with patch("app.queue.proaction_consumer.notify_message", notify):
+        with patch("app.background.proaction_consumer.notify_message", notify):
             consumed = await _consume(
                 result, signaled_topics=[{"topic": "garage", "at": "2030-11-13T08:00:00+00:00", "delivery": "thread"}]
             )
@@ -567,7 +567,7 @@ class TestProactionTriage:
     async def test_a_reminder_that_is_no_review_still_interrupts_and_does_not_notify_itself(self):
         notify = AsyncMock()
 
-        with patch("app.queue.proaction_consumer.notify_message", notify):
+        with patch("app.background.proaction_consumer.notify_message", notify):
             consumed = await _consume({"response": "C'est l'heure.", "tool_calls": []}, summary="Rappel")
 
         assert consumed.proactions.record.await_args.kwargs["delivery"] == "interrupt"
@@ -580,7 +580,7 @@ class TestProactionTriage:
             "tool_calls": [_verdict_call(impact="low", evidence="solid", topic="Enveloppe Loisirs")],
         }
 
-        with patch("app.queue.proaction_consumer.notify_message", notify):
+        with patch("app.background.proaction_consumer.notify_message", notify):
             consumed = await _consume(result, kind="check", signaled_topics=[])
 
         consumed.messages.create.assert_called_once()
@@ -601,7 +601,7 @@ class TestProactionTriage:
         yesterday = (datetime.now(UTC) - timedelta(days=1)).isoformat()
         notify = AsyncMock()
 
-        with patch("app.queue.proaction_consumer.notify_message", notify):
+        with patch("app.background.proaction_consumer.notify_message", notify):
             consumed = await _consume(
                 result,
                 kind="check",
@@ -655,7 +655,7 @@ class TestProactionTriage:
             "tool_calls": [_verdict_call(impact="low", evidence="solid", topic="enveloppe-loisirs", value="72 %")],
         }
 
-        with patch("app.queue.proaction_consumer.notify_message", notify):
+        with patch("app.background.proaction_consumer.notify_message", notify):
             consumed = await _consume(
                 result,
                 kind="check",
@@ -683,7 +683,7 @@ class TestProactionTriage:
         consumed = await _consume({"response": "", "tool_calls": []}, kind="check", checked_values=values)
         assert list(consumed.gateway.proaction.await_args.kwargs["checked_values"]) == values
 
-        from app.queue.proaction_consumer import execute_proaction
+        from app.background.proaction_consumer import execute_proaction
 
         gateway = MagicMock()
         gateway.proaction = AsyncMock(return_value={"response": "", "tool_calls": []})
@@ -892,10 +892,10 @@ class TestTreasuryAlertProaction:
             with (
                 patch("app.llm.tools.mcp_client", mcp),
                 patch("app.llm.gateway.resolve_context", AsyncMock(return_value={"action": "matched", "id": "ctx-1"})),
-                patch("app.queue.proaction_consumer.proactions_api") as repo,
-                patch("app.queue.proaction_consumer.publisher") as publisher,
-                patch("app.queue.proaction_consumer.message_service") as messages,
-                patch("app.queue.proaction_consumer.context_summarizer") as summarizer,
+                patch("app.background.proaction_consumer.proactions_api") as repo,
+                patch("app.background.proaction_consumer.publisher") as publisher,
+                patch("app.background.proaction_consumer.message_service") as messages,
+                patch("app.background.proaction_consumer.context_summarizer") as summarizer,
             ):
                 repo.record = AsyncMock(return_value=proaction)
                 publisher.publish = AsyncMock()

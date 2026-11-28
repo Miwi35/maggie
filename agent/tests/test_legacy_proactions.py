@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import StaticPool
 
-from app.proactions import legacy
+from app.domain.proactions import legacy
 from tests.fake_proaction_api import FakeProactionApi
 
 NOW = datetime(2030, 11, 13, 11, 0, tzinfo=UTC)
@@ -78,7 +78,7 @@ def wired(engine, api, monkeypatch):
     monkeypatch.setattr(legacy, "_utcnow", lambda: NOW)
     with (
         patch.object(legacy, "agent_engine", _SyncEngineAsAsync(engine)),
-        patch("app.proactions.api.mcp_client", api),
+        patch("app.domain.proactions.api.mcp_client", api),
     ):
         yield
 

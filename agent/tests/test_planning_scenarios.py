@@ -19,7 +19,7 @@ from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.runner import run_tool_loop
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry
-from app.queue.scheduler import daily_planning_prompt
+from app.background.scheduler import daily_planning_prompt
 from tests.fake_proaction_api import FakeProactionApi
 
 USER = "user-1"

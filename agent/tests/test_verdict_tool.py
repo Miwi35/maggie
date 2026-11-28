@@ -3,7 +3,7 @@
 import json
 from unittest.mock import AsyncMock, MagicMock
 
-from app.proactions.verdict import NOTED, PROACTION_VERDICT_TOOL, VerdictToolRouter
+from app.domain.proactions.verdict import NOTED, PROACTION_VERDICT_TOOL, VerdictToolRouter
 
 
 def _router() -> MagicMock:
@@ -39,7 +39,7 @@ async def test_another_tool_goes_through():
 
 
 def test_the_value_is_read_and_recorded():
-    from app.proactions.verdict import read_verdict
+    from app.domain.proactions.verdict import read_verdict
 
     verdict = read_verdict(
         [{"name": "proaction_verdict", "input": {"impact": "low", "evidence": "solid", "topic": "a", "value": " 72 % "}}]
@@ -50,7 +50,7 @@ def test_the_value_is_read_and_recorded():
 
 
 def test_a_verdict_without_value_records_none():
-    from app.proactions.verdict import read_verdict
+    from app.domain.proactions.verdict import read_verdict
 
     verdict = read_verdict([{"name": "proaction_verdict", "input": {"impact": "low", "evidence": "solid", "topic": "a"}}])
 

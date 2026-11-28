@@ -18,8 +18,8 @@ from app.llm.web_search import with_web_search
 from app.policy.checker import CheckedToolRouter
 from app.policy.engine import A2A_SOURCE
 from app.policy.origin import OriginToolRouter, owner_message_origin
-from app.proactions.triage import KIND_CHECK
-from app.proactions.verdict import VERDICT_TOOL_NAME, VerdictToolRouter
+from app.domain.proactions.triage import KIND_CHECK
+from app.domain.proactions.verdict import VERDICT_TOOL_NAME, VerdictToolRouter
 from app.runtime.system_prompt import SystemPrompt
 from app.runtime.trace import TracingToolRouter
 from app.skills.index import MOMENT_CHAT, MOMENT_PLANNING, MOMENT_PROACTION

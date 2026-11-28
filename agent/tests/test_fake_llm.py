@@ -2060,8 +2060,8 @@ class TestProactionCheckScenario:
     async def test_the_check_gives_a_low_verdict_then_its_sentence_and_is_left_in_the_thread_then_not_told_again(self):
         from datetime import UTC, datetime, timedelta
 
-        from app.proactions.triage import Delivery, decide
-        from app.proactions.verdict import read_verdict
+        from app.domain.proactions.triage import Delivery, decide
+        from app.domain.proactions.verdict import read_verdict
 
         client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
         prompt = "[Proaction due maintenant] Vérifie l'enveloppe Loisirs (tri e2e)"

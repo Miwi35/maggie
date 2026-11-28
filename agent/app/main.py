@@ -42,9 +42,9 @@ from app.mcp.client import mcp_client
 from app.memory.service import memory_service
 from app.mercure import topics as mercure_topics
 from app.mercure.publisher import MercurePublisher, close_publisher_client
-from app.queue import connection as queue_connection
-from app.queue.proaction_consumer import start_consumer
-from app.queue.scheduler import start_scheduler
+from app.background import connection as queue_connection
+from app.background.proaction_consumer import start_consumer
+from app.background.scheduler import start_scheduler
 from app.redaction import install_log_redaction
 from app.skills.index import skill_index
 from app.skills.store import skill_files

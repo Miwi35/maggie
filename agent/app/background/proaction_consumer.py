@@ -17,12 +17,12 @@ from app.llm.context_summary import context_summarizer
 from app.llm.gateway import LLMGateway
 from app.mercure import topics
 from app.mercure.publisher import MercurePublisher
-from app.proactions import api as proactions_api
-from app.proactions.api import Proaction
-from app.proactions.triage import KIND_CHECK, Delivery, decide
-from app.proactions.verdict import read_verdict
-from app.queue.connection import PROACTION_QUEUE, get_channel
-from app.queue.message_notification import message_link, message_preview, notify_message
+from app.domain.proactions import api as proactions_api
+from app.domain.proactions.api import Proaction
+from app.domain.proactions.triage import KIND_CHECK, Delivery, decide
+from app.domain.proactions.verdict import read_verdict
+from app.background.connection import PROACTION_QUEUE, get_channel
+from app.background.message_notification import message_link, message_preview, notify_message
 from app.trips import is_retired_trip_check, is_silent_trip_run
 from app.tts.voice_message import message_screen
 from app.user_timezone import resolve_user_timezone

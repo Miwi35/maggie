@@ -22,9 +22,9 @@ from app.llm.style_synthesis import style_synthesizer
 from app.mcp.client import mcp_client
 from app.memory.encoder import memory_encoder
 from app.memory.night import memory_night
-from app.proactions import api as proactions_api
-from app.proactions.legacy import migrate_legacy_proactions
-from app.queue.proaction_publisher import publish_proaction
+from app.domain.proactions import api as proactions_api
+from app.domain.proactions.legacy import migrate_legacy_proactions
+from app.background.proaction_publisher import publish_proaction
 from app.rendezvous import sync_rendezvous
 from app.trips import planning_trips_rules
 from app.tts.voice_message import purge_voice_messages

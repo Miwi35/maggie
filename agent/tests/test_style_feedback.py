@@ -391,7 +391,7 @@ class TestProposals:
 
 class TestDailyPass:
     async def test_every_user_with_thumbs_is_read(self, db):
-        from app.queue import scheduler
+        from app.background import scheduler
 
         for user_id in (OWNER, OTHER):
             _, answer = await _exchange(user_id, "Q", "R")
@@ -408,7 +408,7 @@ class TestDailyPass:
         import asyncio
 
         from app.config import settings
-        from app.queue import scheduler
+        from app.background import scheduler
 
         passes = AsyncMock(return_value=0)
         monkeypatch.setattr(scheduler, "run_style_synthesis", passes)

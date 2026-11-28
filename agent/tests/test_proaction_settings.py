@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.config import settings
 from app.container import Container
-from app.queue.proaction_consumer import start_consumer
+from app.background.proaction_consumer import start_consumer
 from tests.prompt_helpers import stub_system_prompt
 
 
@@ -15,7 +15,7 @@ async def test_the_consumer_sets_the_prefetch_before_consuming():
     channel.declare_queue = AsyncMock(return_value=queue)
 
     with (
-        patch("app.queue.proaction_consumer.get_channel", return_value=channel),
+        patch("app.background.proaction_consumer.get_channel", return_value=channel),
         patch.object(settings, "proaction_prefetch", 3),
     ):
         await start_consumer()

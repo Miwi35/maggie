@@ -10,7 +10,7 @@ from app.container import Container
 from app.llm.gateway import LLMGateway
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with
-from app.queue.scheduler import daily_planning_prompt
+from app.background.scheduler import daily_planning_prompt
 from app.trips import (
     REPLAN_SUMMARY,
     RETIRED_CHECK_SUMMARY_PREFIX,

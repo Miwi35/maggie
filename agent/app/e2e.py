@@ -20,7 +20,7 @@ from app.memory import paths as memory_paths
 from app.memory.bucket import BucketError, FakeBucket
 from app.memory.night import memory_night
 from app.memory.service import memory_service
-from app.queue import scheduler
+from app.background import scheduler
 from app.rendezvous import sync_rendezvous
 from app.skills.store import skill_files
 from app.tts.synthesis import fake_synthesis_requests, reset_fake_synthesis_requests
