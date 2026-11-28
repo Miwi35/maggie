@@ -68,7 +68,7 @@ def db():
         patch("app.db.style_proposal_repository.agent_session", open_session),
         patch("app.db.user_setting_repository.agent_session", open_session),
         patch("app.domain.conversation.service.message_service.publisher.publish", new=AsyncMock()),
-        patch("app.db.instruction_repository.instruction_repo.publisher.publish", new=AsyncMock()),
+        patch("app.domain.instructions.service.instruction_service.publisher.publish", new=AsyncMock()),
     ):
         yield open_session
     engine.dispose()
@@ -342,7 +342,7 @@ class TestProposals:
 
         with (
             patch("app.auth._get_public_key", return_value=_public_key_pem),
-            patch("app.api.settings_routes.instruction_repo.store", AsyncMock(side_effect=RuntimeError("db down"))),
+            patch("app.api.settings_routes.instruction_service.store", AsyncMock(side_effect=RuntimeError("db down"))),
             TestClient(app, raise_server_exceptions=False) as client,
         ):
             response = client.post(f"/style-proposals/{proposal.id}/accept", headers=_as(OWNER))
