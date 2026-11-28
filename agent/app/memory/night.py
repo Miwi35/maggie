@@ -39,6 +39,7 @@ from app.config import settings
 from app.container import container
 from app.db.memory_night_repository import DONE, NightRun, memory_night_repo
 from app.llm.models import NIGHT, effort_kwargs, model_for
+from app.llm.prompt_cache import EPHEMERAL
 from app.llm.provider_status import note_provider_failure, note_provider_success
 from app.mcp.client import mcp_client
 from app.memory import misses
@@ -123,7 +124,11 @@ class NightKeeper:
             return None
         async with self._locks.setdefault(user_id, asyncio.Lock()):
             try:
-                return await self._run(user_id, now or datetime.now(UTC), force)
+                async with memory_night_repo.try_lock_night(user_id) as got:
+                    if not got:
+                        logger.debug("The night of %s runs in another worker", user_id)
+                        return None
+                    return await self._run(user_id, now or datetime.now(UTC), force)
             except Exception:
                 logger.exception("The night of %s failed", user_id)
                 return None
@@ -189,7 +194,7 @@ class NightKeeper:
                 model=model,
                 max_tokens=MAX_TOKENS,
                 **effort_kwargs(NIGHT),
-                system=system,
+                system=[{"type": "text", "text": system, "cache_control": EPHEMERAL}],
                 messages=[{"role": "user", "content": request}],
             )
         except Exception as e:
