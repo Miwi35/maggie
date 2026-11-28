@@ -226,6 +226,8 @@ import com.maggie.app.ui.screens.cookbook.recipes.RecipeCreateScreen
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeCreateViewModel
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeEditScreen
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeEditViewModel
+import com.maggie.app.ui.screens.cookbook.ingredients.IngredientDetailScreen
+import com.maggie.app.ui.screens.cookbook.ingredients.IngredientDetailViewModel
 import com.maggie.app.ui.screens.cookbook.ingredients.IngredientListViewModel
 import com.maggie.app.ui.screens.cookbook.recipes.RecipeListViewModel
 import com.maggie.app.ui.screens.home.HomeScreen
@@ -419,6 +421,12 @@ sealed class Screen(val route: String, val label: String) {
     data object RecipeCreate : Screen("recipe/create", "Nouvelle recette")
     data object RecipeEdit : Screen("recipe/edit", "Modifier la recette")
     data object MealCreate : Screen("meal/create", "Nouveau repas")
+    /** The ingredient sheet (MAG-1058): `ingredients/<id>`, or `ingredients/new` to create one. */
+    data object IngredientDetail : Screen("ingredients/{id}", "Ingrédient") {
+        const val NEW = "new"
+
+        fun of(id: String): String = "ingredients/$id"
+    }
     data object MealIngredientChoice : Screen("meal/ingredients", "Ingrédients du repas")
 }
 
@@ -2015,7 +2023,8 @@ fun NavGraph() {
                                 CookbookScreen(
                                     recipeListViewModel = recipeListViewModel,
                                     ingredientListViewModel = ingredientListViewModel,
-                                    onIngredientClick = {},
+                                    onIngredientClick = { id -> navController.navigate(Screen.IngredientDetail.of(id)) },
+                                    onCreateIngredient = { navController.navigate(Screen.IngredientDetail.of(Screen.IngredientDetail.NEW)) },
                                     mealsWeekViewModel = mealsWeekViewModel,
                                     onRecipeClick = { id ->
                                         detailRecipeId = id
@@ -2613,6 +2622,27 @@ fun NavGraph() {
                             onBack = { navController.popBackStack() },
                             onSearchCiqual = { query -> apiService.searchCiqualFoods(query) },
                             onLoadUtensils = { recipeRepository.getUtensils().getOrThrow() },
+                        )
+                    }
+                    composable(
+                        Screen.IngredientDetail.route,
+                        arguments = listOf(navArgument(DeepLinks.ARG_ID) { type = NavType.StringType }),
+                    ) { entry ->
+                        val id = entry.arguments?.getString(DeepLinks.ARG_ID)?.takeUnless { it == Screen.IngredientDetail.NEW }
+                        val detailViewModel = koinViewModel<IngredientDetailViewModel>(key = "ingredient-${id ?: "new"}") { parametersOf(id) }
+                        val detailState by detailViewModel.uiState.collectAsState()
+                        LaunchedEffect(detailState.done) {
+                            if (detailState.done) {
+                                ingredientListViewModel.refresh()
+                                navController.popBackStack()
+                            }
+                        }
+                        IngredientDetailScreen(
+                            state = detailState,
+                            onEdit = detailViewModel::edit,
+                            onSave = detailViewModel::save,
+                            onDelete = detailViewModel::delete,
+                            onBack = { navController.popBackStack() },
                         )
                     }
                     composable(Screen.MealIngredientChoice.route) { entry ->
