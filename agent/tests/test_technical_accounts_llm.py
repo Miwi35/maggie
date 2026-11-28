@@ -6,12 +6,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from app.container import Container
 from app.llm import client as client_module
 from app.llm.client import client_for
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.gateway import LLMGateway
 from app.llm.runner import run_tool_loop
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with
-from app import user_timezone
+from app.domain.user import timezone as user_timezone
 
 SMOKE_QUESTION = (
     "Appelle l'outil get_events sans query, puis réponds en une phrase : "
@@ -126,7 +126,7 @@ class TestNoAnthropicCallForATechnicalAccount:
 class TestTheSmokeQuestion:
     async def test_it_gets_a_tool_call_and_the_title_read_from_its_result(self, monkeypatch):
         monkeypatch.setattr("app.llm.client.settings.fake_llm_fixtures_dir", "")
-        monkeypatch.setattr("app.llm.fake.settings.fake_llm_fixtures_dir", "")
+        monkeypatch.setattr("app.providers.fake_llm.settings.fake_llm_fixtures_dir", "")
         client_module._technical_client = None
         events = {"events": [{"id": "1", "summary": "Rendez-vous smoke 1234", "description": "marqueur 4242"}], "count": 1}
         router = MagicMock(call_tool=AsyncMock(return_value=json.dumps(events)))

@@ -10,7 +10,7 @@ tags:
 # `9e24327`, `54e35bd`) are Maggie reading an old reply aloud the moment the overlay
 # opens. The flow proves it does not by asking the *server*, not the screen: the
 # agent's fake TTS provider counts the syntheses it is asked for, and
-# `GET /agent/e2e/tts/syntheses` (agent/app/e2e.py, mounted only under
+# `GET /agent/e2e/tts/syntheses` (agent/app/api/e2e_routes.py, mounted only under
 # `TTS_PROVIDER=fake`, behind `E2E_LOGIN_TOKEN`) reports that number. The counter is
 # zeroed just before the overlay opens, and read after a fixed quiet window with the
 # old answer on screen — so a build that re-speaks it, however briefly, leaves a

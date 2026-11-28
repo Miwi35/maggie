@@ -5,27 +5,27 @@ from datetime import UTC, datetime
 
 import aio_pika
 
-from app.bilan import BILAN_AVAILABLE, bilan_block, is_bilan, is_retired_relance, prepare_bilan
+from app.background.connection import PROACTION_QUEUE, get_channel
+from app.background.message_notification import message_link, message_preview, notify_message
 from app.config import settings
 from app.container import container
 from app.db.journal_repository import journal_repo
 from app.db.models import SCREEN_DIGEST
 from app.digest import is_digest, run_digest
+from app.domain.bilan.review import BILAN_AVAILABLE, bilan_block, is_bilan, is_retired_relance, prepare_bilan
 from app.domain.conversation.service import message_service
+from app.domain.proactions import api as proactions_api
+from app.domain.proactions.api import Proaction
+from app.domain.proactions.triage import KIND_CHECK, Delivery, decide
+from app.domain.proactions.verdict import read_verdict
+from app.domain.trips import is_retired_trip_check, is_silent_trip_run
+from app.domain.user.timezone import resolve_user_timezone
 from app.error_tracking import PROACTION_FAILED, capture_signal
 from app.llm.context_summary import context_summarizer
 from app.llm.gateway import LLMGateway
 from app.mercure import topics
 from app.mercure.publisher import MercurePublisher
-from app.proactions import api as proactions_api
-from app.proactions.api import Proaction
-from app.proactions.triage import KIND_CHECK, Delivery, decide
-from app.proactions.verdict import read_verdict
-from app.queue.connection import PROACTION_QUEUE, get_channel
-from app.queue.message_notification import message_link, message_preview, notify_message
-from app.trips import is_retired_trip_check, is_silent_trip_run
 from app.tts.voice_message import message_screen
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

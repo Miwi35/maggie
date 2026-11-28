@@ -18,13 +18,13 @@ import pytest
 
 from app.db.journal_repository import journal_tool_calls
 from app.digest import DIGEST_AVAILABLE, digest_block, run_digest
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.gateway import PROACTION_MAX_ITERATIONS
 from app.llm.runner import run_tool_loop
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry
 from app.tts.voice_message import VoiceMessageError
-from app.queue.scheduler import daily_planning_prompt
+from app.background.scheduler import daily_planning_prompt
 from tests.fake_proaction_api import FakeProactionApi
 
 USER = "user-1"
@@ -86,7 +86,7 @@ def api():
         patch("app.instruction_tools.instruction_repo.find_by_user", AsyncMock(return_value=[instruction])),
         patch("app.skills.tools.skill_index.get", AsyncMock(return_value="---\nname: digest\n---\n\nLe digest.")),
         patch("app.llm.time_tool.resolve_user_timezone", AsyncMock(return_value=ZoneInfo("Europe/Paris"))),
-        patch("app.llm.fake.datetime", _Frozen),
+        patch("app.providers.fake_llm.datetime", _Frozen),
     ):
         yield fake
 

@@ -266,7 +266,7 @@ class TestWhenTheModelRefuses:
 class TestTheTimezoneIsReadOnceForATurn:
     async def test_chat_calls_get_user_timezone_a_single_time(self, monkeypatch):
         """The history, the web search and the system prompt each need it; the API is asked once (MAG-543)."""
-        from app import user_timezone
+        from app.domain.user import timezone as user_timezone
 
         call_tool = AsyncMock(return_value=json.dumps({"timezone": "America/New_York"}))
         monkeypatch.setattr(user_timezone.mcp_client, "call_tool", call_tool)

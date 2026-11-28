@@ -24,12 +24,12 @@ from app.container import Container
 from app.memory.recall_plan import SYSTEM_PROMPT
 from app.config import Settings
 from app.db.context_model import ContextStatus, ConversationContext
-from app.llm import fake as fake_module
+from app.providers import fake_llm as fake_module
 from app.llm.claim_guard import claims_learning
 from app.llm.client import create_llm_client, llm_configured
 from app.llm.contexts import active_contexts_section
 from app.llm.directives import HEADER
-from app.llm.fake import (
+from app.providers.fake_llm import (
     DEFAULT_FIXTURES_DIR,
     FakeAnthropicClient,
     FakeTextBlock,
@@ -2060,8 +2060,8 @@ class TestProactionCheckScenario:
     async def test_the_check_gives_a_low_verdict_then_its_sentence_and_is_left_in_the_thread_then_not_told_again(self):
         from datetime import UTC, datetime, timedelta
 
-        from app.proactions.triage import Delivery, decide
-        from app.proactions.verdict import read_verdict
+        from app.domain.proactions.triage import Delivery, decide
+        from app.domain.proactions.verdict import read_verdict
 
         client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
         prompt = "[Proaction due maintenant] Vérifie l'enveloppe Loisirs (tri e2e)"

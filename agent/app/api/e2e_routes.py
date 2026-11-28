@@ -12,16 +12,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
 from pydantic import BaseModel
 
+from app.background import scheduler
 from app.config import settings
 from app.db.memory_index_repository import memory_index_repo, memory_outbox_repo
-from app.llm.fake import images_received, reset_images_received
+from app.domain.rendezvous import sync_rendezvous
 from app.llm.transcription import cleanup_requests, reset_cleanup_requests
 from app.memory import paths as memory_paths
 from app.memory.bucket import BucketError, FakeBucket
 from app.memory.night import memory_night
 from app.memory.service import memory_service
-from app.queue import scheduler
-from app.rendezvous import sync_rendezvous
+from app.providers.fake_llm import images_received, reset_images_received
 from app.skills.store import skill_files
 from app.tts.synthesis import fake_synthesis_requests, reset_fake_synthesis_requests
 

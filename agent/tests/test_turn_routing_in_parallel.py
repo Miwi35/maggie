@@ -16,7 +16,7 @@ from app.container import Container
 from app.db.context_repository import context_repo
 from app.llm import contexts as contexts_module
 from app.llm import history as history_module
-from app.llm.fake import FakeMessage, FakeStream, FakeTextBlock, FakeUsage
+from app.providers.fake_llm import FakeMessage, FakeStream, FakeTextBlock, FakeUsage
 from app.llm.streaming import StreamingGateway
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with

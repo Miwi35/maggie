@@ -13,8 +13,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 
 from app.db.agent_engine import agent_engine
-from app.proactions import api as proactions_api
-from app.proactions.api import ProactionApiError, ProactionApiUnreachable
+from app.domain.proactions import api as proactions_api
+from app.domain.proactions.api import ProactionApiError, ProactionApiUnreachable
 
 logger = logging.getLogger(__name__)
 

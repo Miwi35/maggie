@@ -12,7 +12,7 @@ from app.llm.tool_blocks import for_model
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with
 from app.policy.checker import OwnerWords
-from app.trips import REPLAN_SUMMARY
+from app.domain.trips import REPLAN_SUMMARY
 
 ADD_MILK = {"label": "Lait"}
 COVERED = OwnerWords("instruction", "i-1", "Chaque lundi, ajoute du lait à la liste de courses")

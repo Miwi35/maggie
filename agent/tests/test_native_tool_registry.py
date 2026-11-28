@@ -182,7 +182,7 @@ DOMAIN_MODULES = (
     "app.skills",
     "app.db.instruction_model",
     "app.db.instruction_repository",
-    "app.bilan_consigne",
+    "app.domain.bilan.consigne",
     "app.coach_method",
     "app.tts",
     "app.llm.message_reply",

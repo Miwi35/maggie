@@ -10,7 +10,7 @@ import pytest
 from app.agents.delegate import select_tools
 from app.agents.registry import SubagentRegistry
 from app.coach_method import SECTIONS, handle_get_coach_method
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient, expand_days
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient, expand_days
 from app.llm.runner import run_tool_loop
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry

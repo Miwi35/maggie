@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from tests.prompt_helpers import stub_system_prompt
 from app.container import Container
-from app.llm.fake import FakeMessage, FakeStream, FakeTextBlock, FakeToolUseBlock, FakeUsage
+from app.providers.fake_llm import FakeMessage, FakeStream, FakeTextBlock, FakeToolUseBlock, FakeUsage
 from app.llm.prompt_cache import build_system
 from app.llm.streaming import StreamingGateway
 from app.llm.tool_blocks import INTERRUPTED_RESULT, record

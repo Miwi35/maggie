@@ -4,6 +4,10 @@ from collections.abc import Callable
 import anthropic
 
 from app.config import settings
+from app.domain.proactions.triage import KIND_CHECK
+from app.domain.proactions.verdict import VERDICT_TOOL_NAME, VerdictToolRouter
+from app.domain.trips import is_silent_trip_run, trip_run_rules
+from app.domain.user.timezone import resolve_user_timezone
 from app.llm.blocked_tools import BlockedToolsRouter
 from app.llm.client import client_for
 from app.llm.contexts import resolve_context, route_message
@@ -18,13 +22,9 @@ from app.llm.web_search import with_web_search
 from app.policy.checker import CheckedToolRouter
 from app.policy.engine import A2A_SOURCE
 from app.policy.origin import OriginToolRouter, owner_message_origin
-from app.proactions.triage import KIND_CHECK
-from app.proactions.verdict import VERDICT_TOOL_NAME, VerdictToolRouter
 from app.runtime.system_prompt import SystemPrompt
 from app.runtime.trace import TracingToolRouter
 from app.skills.index import MOMENT_CHAT, MOMENT_PLANNING, MOMENT_PROACTION
-from app.trips import is_silent_trip_run, trip_run_rules
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

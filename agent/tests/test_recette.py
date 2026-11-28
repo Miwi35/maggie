@@ -127,9 +127,9 @@ def proaction_api():
     """The API's proaction tools, simulated: the model's calls and the agent's own reach it (MAG-327)."""
     fake = FakeProactionApi()
     with (
-        patch("app.proactions.api.mcp_client", fake),
+        patch("app.domain.proactions.api.mcp_client", fake),
         patch("app.llm.tools.mcp_client", fake),
-        patch("app.queue.proaction_consumer.publisher.publish", new=AsyncMock()),
+        patch("app.background.proaction_consumer.publisher.publish", new=AsyncMock()),
     ):
         yield fake
 
@@ -147,7 +147,7 @@ def recette_db(proaction_api):
         patch("app.db.message_repository.agent_session", open_session),
         patch("app.db.user_data.agent_session", open_session),
         patch("app.domain.conversation.service.message_service.publisher.publish", new=AsyncMock()),
-        patch("app.queue.proaction_consumer.context_summarizer.maybe_summarize", new=AsyncMock()),
+        patch("app.background.proaction_consumer.context_summarizer.maybe_summarize", new=AsyncMock()),
         patch("app.api.chat_routes.context_summarizer.maybe_summarize", new=AsyncMock()),
     ):
         yield factory
@@ -377,7 +377,7 @@ class TestExecute:
     def test_dry_run_publishes_nothing(self, api):
         proaction_id = seed_proaction(api)
         from app.domain.conversation.service import message_service
-        from app.queue.proaction_consumer import publisher
+        from app.background.proaction_consumer import publisher
 
         api.post(f"/proactions/{proaction_id}/execute?dry_run=true", headers=bearer(roles=TRIGGER))
 

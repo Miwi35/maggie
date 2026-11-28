@@ -169,8 +169,8 @@ def test_the_builder_imports_no_domain_module():
         "app.llm.directives",
         "app.llm.last_exchange",
         "app.day_context",
-        "app.user_timezone",
-        "app.work_hours",
+        "app.domain.user.timezone",
+        "app.domain.user.work_hours",
         "app.db",
     )
 

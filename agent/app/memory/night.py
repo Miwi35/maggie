@@ -38,6 +38,7 @@ from app.auth import TECHNICAL_ACCOUNT_EMAILS
 from app.config import settings
 from app.container import container
 from app.db.memory_night_repository import DONE, NightRun, memory_night_repo
+from app.domain.user.timezone import is_technical_account, resolve_user_email, resolve_user_timezone
 from app.llm.models import NIGHT, effort_kwargs, model_for
 from app.llm.prompt_cache import EPHEMERAL
 from app.llm.provider_status import note_provider_failure, note_provider_success
@@ -59,7 +60,6 @@ from app.memory.proposals import existing_target, merge_into_fiche
 from app.memory.service import MemoryService, memory_service
 from app.memory.ulid import is_ulid
 from app.metrics import record_llm_usage, usage_kwargs
-from app.user_timezone import is_technical_account, resolve_user_email, resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

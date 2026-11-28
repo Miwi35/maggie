@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.runner import run_tool_loop
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry

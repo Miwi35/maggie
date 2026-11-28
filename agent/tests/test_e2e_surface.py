@@ -12,8 +12,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.container import container
-from app.e2e import setup_e2e
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.api.e2e_routes import setup_e2e
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.transcription import WhisperTranscript, reset_cleanup_requests
 from app.tts.synthesis import reset_fake_synthesis_requests, synthesize_speech
 
@@ -36,8 +36,8 @@ def _client_saying(text: str) -> AsyncMock:
 
 
 def app_for(monkeypatch, provider: str) -> FastAPI:
-    monkeypatch.setattr("app.e2e.settings.tts_provider", provider)
-    monkeypatch.setattr("app.e2e.settings.e2e_login_token", TOKEN)
+    monkeypatch.setattr("app.api.e2e_routes.settings.tts_provider", provider)
+    monkeypatch.setattr("app.api.e2e_routes.settings.e2e_login_token", TOKEN)
     app = FastAPI()
     setup_e2e(app)
     return app
@@ -79,7 +79,7 @@ class TestOnTheE2eStack:
 
     def test_stays_closed_when_no_token_is_configured(self, monkeypatch):
         app = app_for(monkeypatch, "fake")
-        monkeypatch.setattr("app.e2e.settings.e2e_login_token", "")
+        monkeypatch.setattr("app.api.e2e_routes.settings.e2e_login_token", "")
 
         with TestClient(app) as client:
             assert client.get(URL, headers={"X-E2E-Token": ""}).status_code == 401

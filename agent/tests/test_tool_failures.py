@@ -7,7 +7,7 @@ import pytest
 
 from tests.prompt_helpers import stub_system_prompt
 from app.container import Container
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient, FakeMessage, FakeStream, FakeToolUseBlock, FakeUsage
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient, FakeMessage, FakeStream, FakeToolUseBlock, FakeUsage
 from app.llm.prompt_cache import build_system
 from app.llm.runner import run_tool_loop
 from app.llm.streaming import StreamingGateway
@@ -117,7 +117,7 @@ class TestChatStream:
                 usage=FakeUsage(input_tokens=1, output_tokens=1),
             )
 
-        from app.llm.fake import FakeTextBlock
+        from app.providers.fake_llm import FakeTextBlock
 
         turns = [
             tool_turn(1),

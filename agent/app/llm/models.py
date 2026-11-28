@@ -5,9 +5,9 @@ ordinary proactions, utilities) to Haiku. Every call asks `model_for`; reading `
 directly is refused by `tests/test_model_by_run.py`.
 """
 
-from app.bilan import BILAN_SUMMARY, RETIRED_RELANCE_SUMMARY
 from app.config import settings
-from app.trips import is_silent_trip_run
+from app.domain.bilan.review import BILAN_SUMMARY, RETIRED_RELANCE_SUMMARY
+from app.domain.trips import is_silent_trip_run
 
 CHAT = "chat"
 PLANNING = "planning"

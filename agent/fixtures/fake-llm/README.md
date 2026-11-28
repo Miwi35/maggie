@@ -2,7 +2,7 @@
 
 What Maggie answers when `LLM_PROVIDER=fake` — the mode the e2e stack runs in,
 so a journey can talk to her without calling Claude (MAG-95). One file per
-scenario. The code that reads them is `agent/app/llm/fake.py`.
+scenario. The code that reads them is `agent/app/providers/fake_llm.py`.
 
 Only the model is replaced: the tool loop, the AG-UI streaming gateway, the MCP
 client and the metrics are the production ones. A scenario therefore scripts

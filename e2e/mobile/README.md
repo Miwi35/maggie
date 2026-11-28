@@ -291,7 +291,7 @@ Everything else of `02`, and all of `01`, `04`, `05`, `08`, stayed.
   `waitForAnimationToEnd` is no timer, since CI sets `disable-animations: true`.
   So `02-voice-overlay.yaml` reads a durable record instead: the agent's fake
   provider counts the syntheses it is asked for, and `GET /agent/e2e/tts/syntheses`
-  (`agent/app/e2e.py`, `X-E2E-Token`, `DELETE` to zero it) reports the number. The
+  (`agent/app/api/e2e_routes.py`, `X-E2E-Token`, `DELETE` to zero it) reports the number. The
   flow zeroes it, opens the overlay, waits for the old answer and a 5 s quiet
   window (`extendedWaitUntil` on a text that never shows, `optional`), then fails if
   the count is not 0. The route is mounted only under `TTS_PROVIDER=fake`

@@ -8,11 +8,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app import e2e, rendezvous
+from app.api import e2e_routes as e2e
+from app.domain import rendezvous
 from app.auth import RECETTE_ACCOUNT_EMAIL, SMOKE_ACCOUNT_EMAIL
-from app.bilan import BILAN_PROMPT, BILAN_SUMMARY, RETIRED_RELANCE_SUMMARY
-from app.proactions import api as proactions_api_module
-from app.rendezvous import DIGEST_PROMPT, DIGEST_SUMMARY, sync_rendezvous
+from app.domain.bilan.review import BILAN_PROMPT, BILAN_SUMMARY, RETIRED_RELANCE_SUMMARY
+from app.domain.proactions import api as proactions_api_module
+from app.domain.rendezvous import DIGEST_PROMPT, DIGEST_SUMMARY, sync_rendezvous
 from tests.fake_proaction_api import FakeProactionApi
 
 USER = "01HZX3Q8R5T6V7W8X9Y0Z1A2B3"
@@ -186,8 +187,8 @@ class TestOnDemand:
         assert ("list_daily_rendezvous", {}, USER) in api.calls
 
     def test_the_e2e_route_lays_down_the_user_s_rendezvous(self, api, monkeypatch):
-        monkeypatch.setattr("app.e2e.settings.tts_provider", "fake")
-        monkeypatch.setattr("app.e2e.settings.e2e_login_token", "token")
+        monkeypatch.setattr("app.api.e2e_routes.settings.tts_provider", "fake")
+        monkeypatch.setattr("app.api.e2e_routes.settings.e2e_login_token", "token")
         monkeypatch.setattr(e2e, "sync_rendezvous", AsyncMock(return_value={"scheduled": 2, "cancelled": 0}))
         app = FastAPI()
         e2e.setup_e2e(app)

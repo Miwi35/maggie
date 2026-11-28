@@ -12,10 +12,10 @@ from datetime import date, datetime, time, tzinfo
 from app.db.models import SCREEN_DIGEST, Message
 from app.digest_facts import empty_sentences, missing_facts, required_facts, signal
 from app.domain.conversation.service import message_service
+from app.domain.rendezvous import DEFAULT_AFTERNOON_POINT_TIME, DIGEST_SUMMARY
+from app.domain.user.timezone import resolve_user_timezone
 from app.error_tracking import DIGEST_FACTS_MISSING, DIGEST_SAYS_EMPTY, capture_signal
-from app.rendezvous import DEFAULT_AFTERNOON_POINT_TIME, DIGEST_SUMMARY
 from app.tts.voice_message import VoiceMessageError, send_voice_message
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

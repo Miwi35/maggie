@@ -33,6 +33,7 @@ from app.db.context_model import ConversationContext
 from app.db.context_repository import context_repo
 from app.db.memory_index_repository import IndexedFile
 from app.db.message_repository import message_repo
+from app.domain.user.timezone import resolve_user_timezone
 from app.llm.client import client_for
 from app.llm.models import UTILITY, effort_kwargs, model_for
 from app.memory import carte as carte_mod
@@ -42,7 +43,6 @@ from app.memory.proposals import merge_into_fiche, owner_claims, union_terms
 from app.memory.service import MemoryService, memory_service
 from app.memory.ulid import is_ulid
 from app.metrics import record_llm_usage, usage_kwargs
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

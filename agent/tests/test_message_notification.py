@@ -2,9 +2,9 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.proactions.api import Proaction
-from app.queue.message_notification import message_preview, notify_message
-from app.queue.proaction_consumer import execute_proaction
+from app.domain.proactions.api import Proaction
+from app.background.message_notification import message_preview, notify_message
+from app.background.proaction_consumer import execute_proaction
 
 PROACTION = Proaction.from_api(
     {
@@ -33,7 +33,7 @@ class TestPreview:
 
 
 async def test_the_notification_points_at_the_message():
-    with patch("app.queue.message_notification.mcp_client") as mcp:
+    with patch("app.background.message_notification.mcp_client") as mcp:
         mcp.call_tool = AsyncMock()
         await notify_message("user-1", "msg-1", "Bonjour")
 
@@ -51,7 +51,7 @@ async def test_the_notification_points_at_the_message():
 
 
 async def test_a_digest_notification_opens_the_digest():
-    with patch("app.queue.message_notification.mcp_client") as mcp:
+    with patch("app.background.message_notification.mcp_client") as mcp:
         mcp.call_tool = AsyncMock()
         await notify_message("user-1", "msg-1", "Bonjour", screen="digest")
 
@@ -59,7 +59,7 @@ async def test_a_digest_notification_opens_the_digest():
 
 
 async def test_a_failing_notification_is_logged_not_raised():
-    with patch("app.queue.message_notification.mcp_client") as mcp:
+    with patch("app.background.message_notification.mcp_client") as mcp:
         mcp.call_tool = AsyncMock(side_effect=RuntimeError("api down"))
         await notify_message("user-1", "msg-1", "Bonjour")
 
@@ -82,11 +82,11 @@ class TestConsumer:
             gateway.proaction = AsyncMock(return_value=result)
         stored = MagicMock(id="msg-9", audio=audio)
         with (
-            patch("app.queue.proaction_consumer.message_service") as messages,
-            patch("app.queue.proaction_consumer.proactions_api") as proactions,
-            patch("app.queue.proaction_consumer.publisher") as publisher,
-            patch("app.queue.proaction_consumer.context_summarizer") as summarizer,
-            patch("app.queue.message_notification.mcp_client") as mcp,
+            patch("app.background.proaction_consumer.message_service") as messages,
+            patch("app.background.proaction_consumer.proactions_api") as proactions,
+            patch("app.background.proaction_consumer.publisher") as publisher,
+            patch("app.background.proaction_consumer.context_summarizer") as summarizer,
+            patch("app.background.message_notification.mcp_client") as mcp,
         ):
             messages.create = AsyncMock(return_value=stored)
             proactions.record = AsyncMock(return_value=PROACTION)
@@ -169,10 +169,10 @@ class TestConsumer:
         gateway = MagicMock()
         gateway.proaction = AsyncMock(return_value={"response": "Rien.", "tool_calls": []})
         with (
-            patch("app.queue.proaction_consumer.message_service") as messages,
-            patch("app.queue.proaction_consumer.proactions_api") as proactions,
-            patch("app.queue.proaction_consumer.publisher") as publisher,
-            patch("app.queue.message_notification.mcp_client") as mcp,
+            patch("app.background.proaction_consumer.message_service") as messages,
+            patch("app.background.proaction_consumer.proactions_api") as proactions,
+            patch("app.background.proaction_consumer.publisher") as publisher,
+            patch("app.background.message_notification.mcp_client") as mcp,
         ):
             messages.create = AsyncMock()
             proactions.record = AsyncMock(return_value=proaction)

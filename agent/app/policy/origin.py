@@ -6,7 +6,7 @@ the field, and whatever it writes there is dropped before the call leaves `ToolR
 
 import logging
 
-from app.proactions.api import SCHEDULE_TOOL
+from app.domain.proactions.api import SCHEDULE_TOOL
 
 logger = logging.getLogger(__name__)
 

@@ -121,7 +121,7 @@ class DtoContractTest {
         assertEquals(listOf(digest), message.shownBlocks)
     }
 
-    // The block is the shape agent/app/bilan.py `bilan_block` writes (MAG-826).
+    // The block is the shape agent/app/domain/bilan/review.py `bilan_block` writes (MAG-826).
     @Test
     fun `a message reads its bilan block (MAG-826)`() {
         val body = """{"id":"m4","role":"assistant","content":"On fait le point ?","blocks":[

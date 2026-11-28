@@ -3,8 +3,8 @@ import logging
 
 import aio_pika
 
-from app.proactions.api import Proaction
-from app.queue.connection import PROACTION_QUEUE, get_channel
+from app.background.connection import PROACTION_QUEUE, get_channel
+from app.domain.proactions.api import Proaction
 
 logger = logging.getLogger(__name__)
 

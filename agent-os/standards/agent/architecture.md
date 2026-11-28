@@ -3,7 +3,9 @@
 Python FastAPI service. Separate from Symfony — consumes the API via MCP like any external client.
 
 ## Layout
-`agent/app/`: `main.py` (FastAPI entry, `root_path="/agent"`), `container.py` (shared instances), `config.py` (pydantic-settings), `api/` (routes), `domain/` (domain services, no FastAPI), `llm/` (gateway, tool loop, history, prompt cache), `mcp/` (MCP client), `memory/`, `mercure/` (publisher, topics), `personality/` (YAML), `policy/`, `skills/`, `agents/` (sub-agents), `a2a/`, `queue/` (proactions), `db/` (models and repositories), `tts/`.
+`agent/app/`: `main.py` (FastAPI entry, `root_path="/agent"`), `container.py` (shared instances), `config.py` (pydantic-settings), `api/` (routes, `e2e_routes.py` mounted only in e2e), `domain/` (business per domain — `bilan/`, `proactions/`, `user/`, `rendezvous.py`, `trips.py`, … — no FastAPI), `background/` (scheduler and RabbitMQ consumers), `providers/` (what talks to the outside world: the fake model `fake_llm.py`), `llm/` (gateway, tool loop, history, prompt cache), `mcp/` (MCP client), `memory/`, `mercure/` (publisher, topics), `personality/` (YAML), `policy/`, `skills/`, `agents/` (sub-agents), `a2a/`, `db/` (models and repositories), `tts/`.
+
+Dependency rule (`tests/test_imports.py`): `domain/` imports neither `app.api` nor `app.background`; `runtime/` never imports `app.domain`; `container.py` stays the only source of instances.
 
 ## Assembly
 - `app/container.py` is the only place of the shared instances: the Anthropic client, the `ToolRouter`, the `SystemPrompt`, `LLMGateway` and `StreamingGateway` (`container.llm_client`, `.tool_router`, `.system_prompt`, `.llm_gateway`, `.streaming_gateway`). Nothing else calls `create_llm_client()`, `LLMGateway(`, `StreamingGateway(`, `ToolRouter(`, `SystemPrompt(` or `MaggiePromptSources(` (`tests/test_container.py` checks it)

@@ -65,7 +65,7 @@ def no_duplicate_lookup(request):
 @pytest.fixture(autouse=True)
 def no_remembered_timezone_read():
     """A timezone read stays fresh for a minute (MAG-543): one test's read must not answer the next one's."""
-    from app import user_timezone
+    from app.domain.user import timezone as user_timezone
 
     user_timezone.read_at.clear()
     yield

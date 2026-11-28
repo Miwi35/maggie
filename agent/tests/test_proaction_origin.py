@@ -10,8 +10,8 @@ from app.container import Container
 from app.llm.gateway import LLMGateway
 from app.memory.agent_memory import MemoryBlocks
 from app.policy.checker import AuthorizedBy, OwnerWords
-from app.proactions.api import Proaction
-from app.queue.proaction_consumer import read_message
+from app.domain.proactions.api import Proaction
+from app.background.proaction_consumer import read_message
 from tests.prompt_helpers import system_prompt_with
 from tests.test_proaction import API_PROACTION, _consume
 

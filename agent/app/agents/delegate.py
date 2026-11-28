@@ -5,6 +5,7 @@ from fnmatch import fnmatchcase
 from app.agents.registry import SubagentDefinition, subagent_registry
 from app.agents.report import REPORT_TOOL, ReportingToolRouter, report_tool_definition, specialist_report
 from app.container import container
+from app.domain.user.timezone import resolve_user_timezone
 from app.llm.client import client_for, llm_configured
 from app.llm.runner import ITERATION_LIMIT_MESSAGE, run_tool_loop
 from app.llm.tools import ToolRouter
@@ -12,7 +13,6 @@ from app.llm.web_search import WEB_SEARCH_TOOL, with_web_search
 from app.memory.agent_memory import AgentMemory
 from app.personality.engine import current_datetime_line
 from app.skills.index import skill_index
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

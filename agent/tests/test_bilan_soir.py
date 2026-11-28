@@ -8,16 +8,16 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app import bilan
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient, expand_days
+from app.domain.bilan import review as bilan
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient, expand_days
 from app.llm.gateway import PROACTION_MAX_ITERATIONS
 from app.llm.runner import run_tool_loop
 from app.llm.tool_blocks import replay
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry
-from app.proactions.api import Proaction
-from app.queue import proaction_consumer
-from app.queue.scheduler import daily_planning_prompt
+from app.domain.proactions.api import Proaction
+from app.background import proaction_consumer
+from app.background.scheduler import daily_planning_prompt
 from tests.fake_proaction_api import FakeProactionApi
 
 USER = "user-1"
@@ -241,8 +241,8 @@ def api():
     with (
         patch("app.instruction_tools.instruction_service.store", learned),
         patch("app.llm.tools.mcp_client", fake),
-        patch("app.bilan_consigne.mcp_client", fake),
-        patch("app.bilan_consigne.instruction_service.store", learned),
+        patch("app.domain.bilan.consigne.mcp_client", fake),
+        patch("app.domain.bilan.consigne.instruction_service.store", learned),
         patch("app.skills.tools.skill_index.get", AsyncMock(return_value="---\nname: bilan-soir\n---\n\nLe bilan.")),
     ):
         yield fake
@@ -434,7 +434,7 @@ class TestTheSanteStep:
     def test_the_shipped_skill_takes_the_reminder_time_from_date_time(self):
         from pathlib import Path
 
-        skill = (Path(bilan.__file__).parent / "skills" / "bilan-soir.md").read_text(encoding="utf-8")
+        skill = (Path(bilan.__file__).parents[2] / "skills" / "bilan-soir.md").read_text(encoding="utf-8")
 
         assert "Paris" not in skill
         assert "le champ `iso` que renvoie `date_time`" in skill
@@ -442,7 +442,7 @@ class TestTheSanteStep:
     async def test_the_skill_asks_a_value_off_the_scale_again_and_says_the_figures_without_verdict(self):
         from pathlib import Path
 
-        skill = (Path(bilan.__file__).parent / "skills" / "bilan-soir.md").read_text(encoding="utf-8")
+        skill = (Path(bilan.__file__).parents[2] / "skills" / "bilan-soir.md").read_text(encoding="utf-8")
         step = skill.split("## 4. Santé")[1].split("## 5.")[0]
 
         assert "hors de 1 à 10" in step and "n'appelle pas" in step
@@ -520,7 +520,7 @@ class TestTheTripAnswersOfTheDemainStep:
 def test_the_skill_prepares_tomorrow_and_writes_only_after_the_answer():
     from pathlib import Path
 
-    skill = (Path(bilan.__file__).parent / "skills" / "bilan-soir.md").read_text(encoding="utf-8")
+    skill = (Path(bilan.__file__).parents[2] / "skills" / "bilan-soir.md").read_text(encoding="utf-8")
     prepare = skill.split("## Préparer demain")[1].split("## 2.")[0]
     demain = skill.split("## 6. Demain")[1].split("## Quitter")[0]
 

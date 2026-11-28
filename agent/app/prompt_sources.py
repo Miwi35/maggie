@@ -8,14 +8,14 @@ composes, this one only delegates.
 from datetime import date, datetime
 
 from app.day_context import resolve_day_context
+from app.domain.user.timezone import resolve_user_timezone, resolve_work_hours
+from app.domain.user.work_hours import work_hours_line
 from app.llm.contexts import active_contexts_section
 from app.llm.directives import behavior_directives_section
 from app.llm.last_exchange import last_exchange_section
 from app.memory.agent_memory import AgentMemory, MemoryBlocks
 from app.personality.engine import PersonalityEngine, current_datetime_line
 from app.skills.index import skill_index
-from app.user_timezone import resolve_user_timezone, resolve_work_hours
-from app.work_hours import work_hours_line
 
 
 class MaggiePromptSources:

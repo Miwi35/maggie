@@ -7,8 +7,8 @@ the model sees them, in the registry `ToolRouter` dispatches through.
 from collections.abc import Awaitable, Callable
 
 from app.agents.tool import delegate_offered, delegate_tool_definition, handle_delegate_tool
-from app.bilan_consigne import BILAN_CONSIGNE_TOOL, handle_add_bilan_consigne
 from app.coach_method import GET_COACH_METHOD_TOOL, handle_get_coach_method
+from app.domain.bilan.consigne import BILAN_CONSIGNE_TOOL, handle_add_bilan_consigne
 from app.instruction_tools import (
     INSTRUCTION_TOOLS,
     handle_add_instruction,

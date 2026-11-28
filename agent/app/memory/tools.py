@@ -11,10 +11,10 @@ from datetime import datetime
 from typing import Any
 
 from app.db.memory_index_repository import IndexedFile
+from app.domain.user.timezone import resolve_user_timezone
 from app.memory import carte as carte_mod
 from app.memory import fiches, misses, paths
 from app.memory.service import memory_service
-from app.user_timezone import resolve_user_timezone
 
 logger = logging.getLogger(__name__)
 

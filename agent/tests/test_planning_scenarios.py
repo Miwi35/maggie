@@ -15,11 +15,11 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.llm.gateway import PROACTION_MAX_ITERATIONS
-from app.llm.fake import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
+from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
 from app.llm.runner import run_tool_loop
 from app.llm.tools import ToolRouter
 from app.native_tools import build_native_registry
-from app.queue.scheduler import daily_planning_prompt
+from app.background.scheduler import daily_planning_prompt
 from tests.fake_proaction_api import FakeProactionApi
 
 USER = "user-1"
@@ -126,7 +126,7 @@ def trip_api(api):
             "location": "5 allée du Sourire Fictif, 35000 Rennes",
         }
     ]
-    with patch("app.llm.fake.datetime", _Frozen):
+    with patch("app.providers.fake_llm.datetime", _Frozen):
         yield api
 
 

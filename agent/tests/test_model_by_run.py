@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.container import Container
-from app.bilan import BILAN_SUMMARY
+from app.domain.bilan.review import BILAN_SUMMARY
 from app.config import settings
 from app.db.journal_repository import journal_repo
 from app.llm import models
@@ -18,7 +18,7 @@ from app.llm.models import EFFORT_BY_RUN, MODEL_BY_RUN, effort_for, effort_kwarg
 from app.metrics import PRICING
 from app.memory.agent_memory import MemoryBlocks
 from tests.prompt_helpers import system_prompt_with
-from app.trips import REPLAN_SUMMARY
+from app.domain.trips import REPLAN_SUMMARY
 
 APP = Path(__file__).resolve().parents[1] / "app"
 SONNET, HAIKU = settings.anthropic_model, settings.anthropic_fast_model
@@ -89,7 +89,7 @@ def test_every_call_to_the_model_passes_its_effort():
     offenders = []
     for path in APP.rglob("*.py"):
         rel = path.relative_to(APP).as_posix()
-        if rel in {"llm/fake.py", "agents/delegate.py"}:
+        if rel in {"providers/fake_llm.py", "agents/delegate.py"}:
             continue
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Call) and not _passes_effort(node):
