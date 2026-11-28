@@ -261,7 +261,7 @@ def agent_db(tmp_path):
         patch("app.db.memory_index_repository.agent_session", open_session),
         patch.object(skill_files, "root", tmp_path / "skills-root"),
         patch.object(skill_files, "bucket", None),
-        patch("app.db.instruction_repository.instruction_repo.publisher.publish", new=AsyncMock()),
+        patch("app.domain.instructions.service.instruction_service.publisher.publish", new=AsyncMock()),
     ):
         yield factory
     engine.dispose()

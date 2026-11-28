@@ -2,6 +2,7 @@ import json
 
 from app.db.instruction_model import InstructionKind
 from app.db.instruction_repository import instruction_repo
+from app.domain.instructions.service import instruction_service
 
 # Declared on the schemas so the model picks from the enum instead of inventing a kind.
 INSTRUCTION_KINDS = [kind.value for kind in InstructionKind]
@@ -101,7 +102,7 @@ async def handle_add_instruction(arguments: dict, user_id: str) -> str:
     kind = _parse_instruction_kind(arguments.get("kind"))
     if kind is None:
         return json.dumps({"error": f"'kind' must be one of {INSTRUCTION_KINDS}"})
-    instruction = await instruction_repo.store(user_id, content, kind=kind)
+    instruction = await instruction_service.store(user_id, content, kind=kind)
     return json.dumps(instruction.to_dict())
 
 
@@ -118,7 +119,7 @@ async def handle_delete_instruction(arguments: dict, user_id: str) -> str:
     instruction_id = arguments.get("instruction_id", "")
     if not instruction_id:
         return json.dumps({"error": "'instruction_id' is required"})
-    deleted = await instruction_repo.delete(user_id, instruction_id)
+    deleted = await instruction_service.delete(user_id, instruction_id)
     if not deleted:
         return json.dumps({"error": f"Instruction '{instruction_id}' not found"})
     return json.dumps({"deleted": True, "id": instruction_id})

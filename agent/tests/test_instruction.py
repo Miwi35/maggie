@@ -71,7 +71,7 @@ class TestInstructionRepository:
 
 
 class TestInstructionTools:
-    @patch("app.instruction_tools.instruction_repo")
+    @patch("app.instruction_tools.instruction_service")
     async def test_add_instruction(self, mock_repo):
         """add_instruction tool should store via instruction_repo."""
         from app.llm.tools import ToolRouter
@@ -96,7 +96,7 @@ class TestInstructionTools:
             "test-user", "Morning summary at 9", kind=InstructionKind.PLANNING
         )
 
-    @patch("app.instruction_tools.instruction_repo")
+    @patch("app.instruction_tools.instruction_service")
     async def test_add_a_behaviour_preference(self, mock_repo):
         """What the user says in the chat — « tutoie-moi » — has to land as a behaviour preference."""
         from app.llm.tools import ToolRouter
@@ -112,7 +112,7 @@ class TestInstructionTools:
 
         mock_repo.store.assert_awaited_once_with("test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR)
 
-    @patch("app.instruction_tools.instruction_repo")
+    @patch("app.instruction_tools.instruction_service")
     async def test_add_instruction_forgives_the_casing_of_the_kind(self, mock_repo):
         """A model answering "Behavior" meant the right thing; a round trip to say so is waste."""
         from app.llm.tools import ToolRouter
@@ -128,7 +128,7 @@ class TestInstructionTools:
 
         mock_repo.store.assert_awaited_once_with("test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR)
 
-    @patch("app.instruction_tools.instruction_repo")
+    @patch("app.instruction_tools.instruction_service")
     async def test_add_instruction_refuses_an_unknown_kind(self, mock_repo):
         """Guessing here would file a behaviour preference where nobody reads it."""
         from app.llm.tools import ToolRouter
@@ -145,7 +145,7 @@ class TestInstructionTools:
         assert "error" in result
         mock_repo.store.assert_not_awaited()
 
-    @patch("app.instruction_tools.instruction_repo")
+    @patch("app.instruction_tools.instruction_service")
     async def test_add_instruction_refuses_a_missing_kind(self, mock_repo):
         from app.llm.tools import ToolRouter
         from app.native_tools import build_native_registry
@@ -201,7 +201,7 @@ class TestInstructionTools:
         assert "error" in result
         mock_repo.find_by_user.assert_not_awaited()
 
-    @patch("app.instruction_tools.instruction_repo")
+    @patch("app.instruction_tools.instruction_service")
     async def test_delete_instruction(self, mock_repo):
         """delete_instruction tool should remove via instruction_repo."""
         from app.llm.tools import ToolRouter
@@ -257,7 +257,7 @@ class TestInstructionRoutes:
     def test_list_instructions_refuses_an_unknown_kind(self, authed_client):
         assert authed_client.get("/instructions?kind=tone").status_code == 422
 
-    @patch("app.api.settings_routes.instruction_repo")
+    @patch("app.api.settings_routes.instruction_service")
     def test_create_instruction_with_auth(self, mock_repo, authed_client):
         """POST /instructions with valid auth creates an instruction."""
         mock_inst = MagicMock()
@@ -277,7 +277,7 @@ class TestInstructionRoutes:
             "test-user", "No notifications after 9pm", kind=InstructionKind.PLANNING
         )
 
-    @patch("app.api.settings_routes.instruction_repo")
+    @patch("app.api.settings_routes.instruction_service")
     def test_create_a_behaviour_preference(self, mock_repo, authed_client):
         mock_repo.store = AsyncMock(return_value=MagicMock(to_dict=lambda: {"id": "inst7"}))
 
@@ -291,7 +291,7 @@ class TestInstructionRoutes:
 
         assert response.status_code == 422
 
-    @patch("app.api.settings_routes.instruction_repo")
+    @patch("app.api.settings_routes.instruction_service")
     def test_delete_instruction_with_auth(self, mock_repo, authed_client):
         """DELETE /instructions/{id} with valid auth deletes the instruction."""
         mock_repo.delete = AsyncMock(return_value=True)
@@ -301,7 +301,7 @@ class TestInstructionRoutes:
         assert response.status_code == 200
         assert response.json()["deleted"] is True
 
-    @patch("app.api.settings_routes.instruction_repo")
+    @patch("app.api.settings_routes.instruction_service")
     def test_delete_instruction_not_found(self, mock_repo, authed_client):
         """DELETE /instructions/{id} returns 404 if not found."""
         mock_repo.delete = AsyncMock(return_value=False)

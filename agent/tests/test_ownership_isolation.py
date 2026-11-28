@@ -53,14 +53,14 @@ class TestInstructionIsolation:
         assert _row(agent_db, Instruction, instruction_id) is not None
 
     async def test_repository_update_of_another_user_is_refused(self, agent_db):
-        from app.db.instruction_repository import instruction_repo
+        from app.domain.instructions.service import instruction_service
 
         instruction_id = _seed_instruction(agent_db)
 
-        assert await instruction_repo.update(OTHER, instruction_id, "piraté") is None
+        assert await instruction_service.update(OTHER, instruction_id, "piraté") is None
         assert _row(agent_db, Instruction, instruction_id).content == "Résumé chaque matin"
 
-        updated = await instruction_repo.update(OWNER, instruction_id, "Résumé le soir")
+        updated = await instruction_service.update(OWNER, instruction_id, "Résumé le soir")
         assert updated.content == "Résumé le soir"
 
     def test_delete_route_requires_auth(self, client):
@@ -69,7 +69,7 @@ class TestInstructionIsolation:
     async def test_delete_publishes_mercure_only_for_the_owner(self, agent_db):
         instruction_id = _seed_instruction(agent_db)
 
-        with patch("app.db.instruction_repository.instruction_repo.publisher.publish", new=AsyncMock()) as publish:
+        with patch("app.domain.instructions.service.instruction_service.publisher.publish", new=AsyncMock()) as publish:
             await _call("delete_instruction", {"instruction_id": instruction_id}, OTHER)
             publish.assert_not_awaited()
 

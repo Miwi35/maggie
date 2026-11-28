@@ -6,6 +6,7 @@ from app.db.instruction_model import InstructionKind
 from app.db.instruction_repository import instruction_repo
 from app.db.style_proposal_model import StyleProposalStatus
 from app.db.style_proposal_repository import style_proposal_repo
+from app.domain.instructions.service import instruction_service
 from app.llm.style_synthesis import style_synthesizer
 from app.personality.engine import PersonalityEngine
 
@@ -57,14 +58,14 @@ async def get_instructions(
 @router.post("/instructions", status_code=201)
 async def create_instruction(data: InstructionCreate, user_id: str = Depends(get_current_user_id)):
     """Create a new instruction."""
-    instruction = await instruction_repo.store(user_id, data.content, kind=data.kind)
+    instruction = await instruction_service.store(user_id, data.content, kind=data.kind)
     return instruction.to_dict()
 
 
 @router.delete("/instructions/{instruction_id}")
 async def delete_instruction(instruction_id: str, user_id: str = Depends(get_current_user_id)):
     """Delete an instruction of the authenticated user."""
-    deleted = await instruction_repo.delete(user_id, instruction_id)
+    deleted = await instruction_service.delete(user_id, instruction_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Instruction not found")
     return {"deleted": True}
@@ -98,7 +99,7 @@ async def accept_style_proposal(
     if accepted is None:
         raise HTTPException(status_code=409, detail="Proposal is not pending")
     try:
-        instruction = await instruction_repo.store(user_id, accepted.content, kind=InstructionKind.BEHAVIOR)
+        instruction = await instruction_service.store(user_id, accepted.content, kind=InstructionKind.BEHAVIOR)
     except Exception:
         # Accepted without a directive would be a proposal consumed for nothing: offer it again.
         await style_proposal_repo.reopen(user_id, proposal_id)
