@@ -13,6 +13,7 @@ from sqlalchemy import update as sa_update
 
 from app.db.pending_action_model import PENDING_TTL, PendingAction, PendingActionStatus
 from app.db.pending_action_repository import pending_action_repo
+from app.domain.approvals.pending import pending_action_service
 
 USER = "01HUSER"
 OTHER_USER = "01HOTHER"
@@ -20,7 +21,7 @@ OTHER_USER = "01HOTHER"
 
 async def hold(**overrides) -> PendingAction:
     """One held action, with the arguments the tests vary."""
-    return await pending_action_repo.create(
+    return await pending_action_service.create(
         overrides.pop("user_id", USER),
         overrides.pop("tool_name", "delete_event"),
         overrides.pop("arguments", {"eventId": "evt-1"}),
@@ -71,24 +72,6 @@ class TestCreate:
         waited = action.expires_at - action.created_at
         assert abs(waited - PENDING_TTL) < timedelta(seconds=5)
 
-    async def test_it_publishes_the_card_on_the_users_approvals_topic(self, pending_db):
-        action = await hold()
-
-        pending_db.published.assert_awaited_once()
-        topic, payload = pending_db.published.await_args.args
-        assert topic == f"/approvals/{USER}"
-        assert payload["id"] == action.id
-        assert payload["toolName"] == "delete_event"
-        assert payload["status"] == "pending"
-
-    async def test_a_publication_that_fails_does_not_lose_the_action(self, pending_db):
-        pending_db.published.side_effect = RuntimeError("hub down")
-
-        action = await hold()
-
-        assert await pending_action_repo.get_for_user(USER, str(action.id)) is not None
-
-
 class TestTheReadableSummary:
     """The card says « Supprimer l'événement « X » », never a tool name and an id (MAG-7)."""
 
@@ -99,8 +82,7 @@ class TestTheReadableSummary:
         assert stored is not None
         assert stored.summary == "Supprimer la recette « Couscous »"
         assert stored.to_dict()["summary"] == "Supprimer la recette « Couscous »"
-        payload = pending_db.published.await_args.args[1]
-        assert payload["summary"] == "Supprimer la recette « Couscous »"
+        assert pending_db.published.await_args.args[1]["summary"] == "Supprimer la recette « Couscous »"
 
     async def test_an_action_without_summary_is_served_with_the_label_of_its_action(self, pending_db):
         action = await hold(tool_name="delete_event", arguments={"id": "01KNZ8J6AGQ0K5D3WXYZ123456"})
@@ -210,17 +192,6 @@ class TestDecide:
         assert decided.result == '{"deleted": true}'
         assert decided.decided_at is not None
 
-    async def test_it_publishes_the_answer_so_the_other_surface_drops_the_card(self, pending_db):
-        action = await hold()
-        pending_db.published.reset_mock()
-
-        await pending_action_repo.decide(str(action.id), PendingActionStatus.DENIED)
-
-        pending_db.published.assert_awaited_once()
-        topic, payload = pending_db.published.await_args.args
-        assert topic == f"/approvals/{USER}"
-        assert payload["status"] == "denied"
-
     async def test_an_already_answered_action_cannot_be_answered_twice(self, pending_db):
         # Two tabs clicking Autoriser at the same instant must not run the call twice.
         action = await hold()
@@ -239,7 +210,6 @@ class TestDecide:
         # rests on the single conditional UPDATE, the shape `ProactionRepository.claim` uses.)
         action = await hold()
         move(pending_db.session, str(action.id), PendingActionStatus.EXPIRED)
-        pending_db.published.reset_mock()
 
         assert await pending_action_repo.decide(str(action.id), PendingActionStatus.APPROVED, "{}") is None
 
@@ -247,7 +217,6 @@ class TestDecide:
         assert reread is not None
         assert reread.status == PendingActionStatus.EXPIRED
         assert reread.result is None
-        pending_db.published.assert_not_awaited()
 
     async def test_a_failed_run_is_a_decision_too(self, pending_db):
         action = await hold()
@@ -269,14 +238,12 @@ class TestSettle:
     async def test_it_records_the_result_of_a_claimed_action(self, pending_db):
         action = await hold()
         await pending_action_repo.decide(str(action.id), PendingActionStatus.APPROVED)
-        pending_db.published.reset_mock()
 
         settled = await pending_action_repo.settle(str(action.id), PendingActionStatus.APPROVED, '{"deleted": true}')
 
         assert settled is not None
         assert settled.status == PendingActionStatus.APPROVED
         assert settled.result == '{"deleted": true}'
-        pending_db.published.assert_awaited_once()
 
     async def test_a_run_that_errored_ends_as_failed(self, pending_db):
         action = await hold()
@@ -311,31 +278,6 @@ class TestSettle:
 
 
 class TestExpireOverdue:
-    @pytest.fixture(autouse=True)
-    def recorded(self):
-        with patch("app.db.pending_action_repository.record_decision", AsyncMock()) as record:
-            yield record
-
-    async def test_each_expiry_leaves_one_line_in_the_thread_without_a_channel(self, pending_db, recorded):
-        stale = self._overdue(pending_db.session)
-
-        await pending_action_repo.expire_overdue()
-        await pending_action_repo.expire_overdue()
-
-        recorded.assert_awaited_once()
-        action, channel = recorded.await_args.args
-        assert str(action.id) == str(stale.id)
-        assert action.status == PendingActionStatus.EXPIRED
-        assert channel is None
-
-    async def test_an_answered_or_fresh_action_leaves_no_line(self, pending_db, recorded):
-        self._overdue(pending_db.session, status=PendingActionStatus.DENIED)
-        await hold()
-
-        await pending_action_repo.expire_overdue()
-
-        recorded.assert_not_awaited()
-
     def _overdue(self, session_factory, **overrides) -> PendingAction:
         return write(
             session_factory,
@@ -351,38 +293,26 @@ class TestExpireOverdue:
     async def test_an_unanswered_action_past_its_deadline_expires(self, pending_db):
         stale = self._overdue(pending_db.session)
 
-        assert await pending_action_repo.expire_overdue() == 1
+        assert len(await pending_action_repo.expire_overdue()) == 1
 
         reread = await pending_action_repo.get_for_user(USER, str(stale.id))
         assert reread is not None
         assert reread.status == PendingActionStatus.EXPIRED
         assert reread.decided_at is not None
 
-    async def test_it_publishes_so_the_card_leaves_the_screen(self, pending_db):
-        self._overdue(pending_db.session)
-
-        await pending_action_repo.expire_overdue()
-
-        pending_db.published.assert_awaited_once()
-        topic, payload = pending_db.published.await_args.args
-        assert topic == f"/approvals/{USER}"
-        assert payload["status"] == "expired"
-
     async def test_an_action_still_within_its_day_is_left_alone(self, pending_db):
         fresh = await hold()
-        pending_db.published.reset_mock()
 
-        assert await pending_action_repo.expire_overdue() == 0
+        assert len(await pending_action_repo.expire_overdue()) == 0
 
         reread = await pending_action_repo.get_for_user(USER, str(fresh.id))
         assert reread is not None
         assert reread.status == PendingActionStatus.PENDING
-        pending_db.published.assert_not_awaited()
 
     async def test_an_already_answered_action_is_not_reopened_as_expired(self, pending_db):
         answered = self._overdue(pending_db.session, status=PendingActionStatus.APPROVED)
 
-        assert await pending_action_repo.expire_overdue() == 0
+        assert len(await pending_action_repo.expire_overdue()) == 0
 
         reread = await pending_action_repo.get_for_user(USER, str(answered.id))
         assert reread is not None
@@ -392,9 +322,5 @@ class TestExpireOverdue:
         self._overdue(pending_db.session, event_id="evt-a")
         self._overdue(pending_db.session, user_id=OTHER_USER, event_id="evt-b")
 
-        assert await pending_action_repo.expire_overdue() == 2
-        assert pending_db.published.await_count == 2
+        assert len(await pending_action_repo.expire_overdue()) == 2
 
-    async def test_nothing_overdue_publishes_nothing(self, pending_db):
-        assert await pending_action_repo.expire_overdue() == 0
-        pending_db.published.assert_not_awaited()

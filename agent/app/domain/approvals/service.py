@@ -10,6 +10,7 @@ from app.config import settings
 from app.db.pending_action_model import PendingAction, PendingActionStatus
 from app.db.pending_action_repository import pending_action_repo
 from app.domain.approvals.errors import ApprovalExpired, ApprovalNotFound, ApprovalNotPending, UnknownChannel
+from app.domain.approvals.pending import pending_action_service
 from app.domain.conversation.service import message_service
 from app.llm.context_summary import context_summarizer
 from app.llm.models import CHAT, effort_for, model_for
@@ -84,7 +85,7 @@ class ApprovalService:
         channel = _check_channel(channel)
         action = await _answerable(user_id, approval_id)
 
-        claimed = await pending_action_repo.decide(approval_id, PendingActionStatus.APPROVED)
+        claimed = await pending_action_service.decide(approval_id, PendingActionStatus.APPROVED)
         if claimed is None:
             raise ApprovalNotPending()
         await record_decision(claimed, channel)
@@ -98,7 +99,7 @@ class ApprovalService:
             result = json.dumps({"error": f"Tool call failed: {e}"})
 
         status = PendingActionStatus.FAILED if _is_error_result(result) else PendingActionStatus.APPROVED
-        settled = await pending_action_repo.settle(approval_id, status, result)
+        settled = await pending_action_service.settle(approval_id, status, result)
         return Approved(settled or claimed, result)
 
     async def deny(self, approval_id: str, *, user_id: str, channel: str = "chat") -> PendingAction:
@@ -106,7 +107,7 @@ class ApprovalService:
         channel = _check_channel(channel)
         await _answerable(user_id, approval_id)
 
-        denied = await pending_action_repo.decide(approval_id, PendingActionStatus.DENIED)
+        denied = await pending_action_service.decide(approval_id, PendingActionStatus.DENIED)
         if denied is None:
             raise ApprovalNotPending()
         await record_decision(denied, channel)

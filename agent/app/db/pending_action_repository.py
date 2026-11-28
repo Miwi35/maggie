@@ -5,9 +5,6 @@ from sqlalchemy import select, update
 
 from app.db.agent_engine import agent_session
 from app.db.pending_action_model import PendingAction, PendingActionStatus
-from app.mercure import topics
-from app.mercure.publisher import MercurePublisher
-from app.policy.decision import record_decision
 
 logger = logging.getLogger(__name__)
 
@@ -16,22 +13,10 @@ DECIDABLE = (PendingActionStatus.APPROVED, PendingActionStatus.DENIED, PendingAc
 
 
 class PendingActionRepository:
-    """The actions waiting for the user's answer, and their echo on Mercure.
+    """The actions waiting for the user's answer — SQL only; `PendingActionService` publishes them.
 
-    Every change is published on the user's `approvals` topic, privately — the
-    web and the phone both show the card, so whichever surface answers it, the
-    other has to stop offering it. The table itself is created by the shared
-    `create_all` (see `main.py`, which imports the model for that).
+    The table itself is created by the shared `create_all` (see `main.py`, which imports the model for that).
     """
-
-    def __init__(self):
-        self.publisher = MercurePublisher()
-
-    async def _publish(self, action: PendingAction) -> None:
-        try:
-            await self.publisher.publish(topics.for_user(topics.APPROVALS, str(action.user_id)), action.to_dict())
-        except Exception as e:
-            logger.warning(f"Failed to publish pending action to Mercure: {e}")
 
     async def create(
         self,
@@ -72,7 +57,6 @@ class PendingActionRepository:
             await session.refresh(action)
 
         logger.info(f"Pending action {action.id} created for {tool_name} (source={source})")
-        await self._publish(action)
         return action
 
     async def find_identical_pending(self, user_id: str, tool_name: str, arguments: dict) -> PendingAction | None:
@@ -159,7 +143,6 @@ class PendingActionRepository:
             if action is None:
                 return None
 
-        await self._publish(action)
         return action
 
     async def settle(self, action_id: str, status: PendingActionStatus, result: str | None) -> PendingAction | None:
@@ -187,14 +170,13 @@ class PendingActionRepository:
             if action is None:
                 return None
 
-        await self._publish(action)
         return action
 
-    async def expire_overdue(self) -> int:
-        """Retire the actions nobody answered in time, and tell the clients so the cards go.
+    async def expire_overdue(self) -> list[PendingAction]:
+        """Retire the actions nobody answered in time and return them, so the caller can tell the clients.
 
-        Called from the scheduler's execution loop. Each one is published, which is
-        why it reads the rows instead of a bulk UPDATE: a card left on screen for a
+        Called from the scheduler's execution loop. It reads the rows instead of a bulk UPDATE so each
+        expired action can be published: a card left on screen for a
         dead action is one the user clicks for nothing. Each action is claimed with a
         conditional UPDATE, so two workers sweeping at once expire it — and write its
         thread line — only once; and an expired action is never executed, since `decide`
@@ -224,12 +206,9 @@ class PendingActionRepository:
                 if action is not None:
                     expired.append(action)
 
-        for action in expired:
-            await self._publish(action)
-            await record_decision(action, None)
         if expired:
             logger.info(f"Expired {len(expired)} pending action(s)")
-        return len(expired)
+        return expired
 
 
 pending_action_repo = PendingActionRepository()

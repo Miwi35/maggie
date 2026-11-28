@@ -14,7 +14,7 @@ from app.db.instruction_repository import instruction_repo
 from app.db.journal_repository import journal_repo
 from app.db.memory_night_repository import DONE
 from app.db.message_repository import message_repo
-from app.db.pending_action_repository import pending_action_repo
+from app.domain.approvals.pending import pending_action_service
 from app.domain.conversation.contexts import context_service
 from app.llm.context_summary import context_summarizer
 from app.llm.gateway import LLMGateway
@@ -101,7 +101,7 @@ async def run_execution_tick() -> None:
         logger.error(f"Execution loop error: {e}")
 
     try:
-        await pending_action_repo.expire_overdue()
+        await pending_action_service.expire_overdue()
     except Exception as e:
         logger.error(f"Could not expire overdue pending actions: {e}")
 

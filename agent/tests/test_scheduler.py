@@ -552,7 +552,7 @@ class TestExecutionLoop:
         migrate = AsyncMock(return_value=True)
         monkeypatch.setattr(scheduler.proactions_api, "claim_due", claim_due)
         monkeypatch.setattr(scheduler.proactions_api, "record", record)
-        monkeypatch.setattr(scheduler.pending_action_repo, "expire_overdue", expire)
+        monkeypatch.setattr(scheduler.pending_action_service, "expire_overdue", expire)
         monkeypatch.setattr(scheduler, "publish_proaction", publish)
         monkeypatch.setattr(scheduler, "migrate_legacy_proactions", migrate)
         return SimpleNamespace(claim_due=claim_due, record=record, expire=expire, publish=publish, migrate=migrate)
@@ -653,7 +653,7 @@ class TestExecutionThroughTheApi:
         fake = FakeProactionApi()
         monkeypatch.setattr(proactions_api_module, "mcp_client", fake)
         monkeypatch.setattr(scheduler, "migrate_legacy_proactions", AsyncMock(return_value=True))
-        monkeypatch.setattr(scheduler.pending_action_repo, "expire_overdue", AsyncMock(return_value=0))
+        monkeypatch.setattr(scheduler.pending_action_service, "expire_overdue", AsyncMock(return_value=0))
         return fake
 
     async def test_a_due_proaction_is_claimed_once_and_queued(self, api, monkeypatch):

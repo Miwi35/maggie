@@ -3,7 +3,7 @@
 import json
 import logging
 
-from app.db.pending_action_repository import pending_action_repo
+from app.domain.approvals.pending import pending_action_service
 from app.llm.tools import PENDING_APPROVAL_MESSAGE
 from app.policy.summary import GENERIC_LABEL, REASON_SEPARATOR, build_summary, title_of, write_sentence
 
@@ -35,7 +35,7 @@ async def hold_for_approval(
         summary = None
 
     try:
-        action = await pending_action_repo.create(
+        action = await pending_action_service.create(
             user_id, name, arguments or {}, source=source, context_id=context_id, summary=summary
         )
     except Exception as e:

@@ -1,7 +1,7 @@
 import json
 import logging
 
-from app.db.pending_action_repository import pending_action_repo
+from app.domain.approvals.pending import pending_action_service
 from app.llm.tool_failures import invalid_input
 from app.mcp.client import mcp_client
 
@@ -201,7 +201,7 @@ class ToolRouter:
             summary = None
 
         try:
-            action = await pending_action_repo.create(
+            action = await pending_action_service.create(
                 user_id, name, arguments or {}, source=source, context_id=context_id, summary=summary
             )
         except Exception as e:

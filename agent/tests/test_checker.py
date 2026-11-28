@@ -157,7 +157,7 @@ async def test_a_call_the_policy_holds_goes_to_the_policy_without_the_checker(na
 
 
 async def test_a_held_write_names_its_object_on_the_card():
-    with patch("app.policy.hold.pending_action_repo.create", new=AsyncMock(return_value=SimpleNamespace(id="a-1"))) as create:
+    with patch("app.policy.hold.pending_action_service.create", new=AsyncMock(return_value=SimpleNamespace(id="a-1"))) as create:
         out = json.loads(await hold_for_approval("add_grocery_item", ADD_MILK, "user-1", "proaction", None, reason=NOT_FOUND_REASON))
 
     assert out["status"] == "pending_approval"
