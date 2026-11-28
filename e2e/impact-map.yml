@@ -319,7 +319,7 @@ areas:
     - ciqual/**
     - mobile/app/src/main/java/com/maggie/app/ui/screens/cookbook/CookbookScreen.kt
     - mobile/app/src/main/java/com/maggie/app/ui/navigation/RecipeDetailPage.kt
-    - mobile/app/src/main/java/com/maggie/app/ui/screens/cookbook/{meals,recipes}/**
+    - mobile/app/src/main/java/com/maggie/app/ui/screens/cookbook/{meals,recipes,ingredients}/**
     - mobile/app/src/main/java/com/maggie/app/data/repository/{Ingredient,Meal,Recipe}Repository.kt
     - mobile/app/src/main/java/com/maggie/app/data/model/{CiqualFood,CookbookEnums,Ingredient,Meal,Recipe,RecipeIngredient}.kt
     - e2e/web/helpers/week.ts
@@ -909,6 +909,9 @@ mobile:
   e2e/mobile/flows/12-recipe-steps.yaml:
     areas: [cookbook, realtime]
     paths: [e2e/mobile/scripts/recipe-api.js, e2e/mobile/scripts/new-user.js, e2e/mobile/subflows/new-user.yaml]
+  e2e/mobile/flows/37-cookbook-ingredients.yaml:
+    areas: [cookbook]
+    paths: [e2e/mobile/scripts/recipe-api.js]
   e2e/mobile/flows/13-chat-opens-on-latest.yaml:
     areas: [chat, voice]
     paths: [e2e/mobile/scripts/chat-api.js]

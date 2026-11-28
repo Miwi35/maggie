@@ -38,9 +38,8 @@ import com.maggie.app.data.model.Ingredient
 import com.maggie.app.ui.UiTags
 import com.maggie.app.ui.components.SubviewRow
 import com.maggie.app.ui.components.filledFieldColors
+import com.maggie.app.ui.theme.MaggieTokens
 import com.maggie.app.ui.theme.maggieSurface
-
-private val WarningOrange = Color(0xFFF0A35E)
 
 /** Cuisine › Ingrédients as the mock-up draws it (MAG-1057): the state pills, a search field, a card per ingredient. */
 @Composable
@@ -151,7 +150,7 @@ private fun IngredientRow(ingredient: Ingredient, onClick: () -> Unit) {
         }
         when (ingredientValuesState(ingredient)) {
             IngredientValuesState.CIQUAL -> StatePill("Ciqual", scheme.onSurfaceVariant, scheme.onSurface.copy(alpha = 0.06f))
-            IngredientValuesState.NONE -> StatePill("Sans valeurs", WarningOrange, WarningOrange.copy(alpha = 0.14f))
+            IngredientValuesState.NONE -> StatePill("Sans valeurs", MaggieTokens.Signal.warning, MaggieTokens.Signal.warning.copy(alpha = 0.14f))
             null -> Unit
         }
     }
