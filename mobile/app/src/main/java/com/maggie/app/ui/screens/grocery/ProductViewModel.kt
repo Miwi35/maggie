@@ -161,6 +161,21 @@ class ProductViewModel(
     fun openProduct(id: String) {
         val product = _uiState.value.products.firstOrNull { it.id == id } ?: return
         _uiState.value = _uiState.value.copy(editor = ProductEditorState(product, ProductDraft.from(product)))
+        product.ciqualAlimCode?.let { loadCiqualName(id, it) }
+    }
+
+    /** Reads the name of the linked food; a failure leaves the code fallback, a stale answer is dropped. */
+    private fun loadCiqualName(productId: String, code: String) {
+        viewModelScope.launch {
+            val food = productRepository.getCiqualFood(code).getOrNull() ?: return@launch
+            updateEditor {
+                if (it.original.id == productId && it.draft.ciqualAlimCode == code && it.ciqualFoodName == null) {
+                    it.copy(ciqualFoodName = food.alimNameFr)
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     fun closeProduct() {

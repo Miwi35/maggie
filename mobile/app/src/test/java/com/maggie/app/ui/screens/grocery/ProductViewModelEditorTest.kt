@@ -53,6 +53,7 @@ class ProductViewModelEditorTest {
         coEvery { storeRepository.getStores() } returns Result.success(listOf(superU, biocoop))
         coEvery { storeRepository.getAisles("s1") } returns Result.success(listOf(epicerie))
         coEvery { storeRepository.getAisles("s2") } returns Result.success(listOf(vrac))
+        coEvery { productRepository.getCiqualFood(any()) } returns Result.failure(RuntimeException("Ciqual hors ligne"))
     }
 
     @After
@@ -195,6 +196,53 @@ class ProductViewModelEditorTest {
 
         viewModel.pickCiqual(null)
         assertNull(viewModel.uiState.value.editor!!.draft.ciqualAlimCode)
+    }
+
+    @Test
+    fun `opening a product linked to Ciqual shows the food's name`() = runTest {
+        coEvery { productRepository.getCiqualFood("11000") } returns Result.success(CiqualFood("11000", "Eau minérale"))
+        val viewModel = viewModel(pasta.copy(ciqualAlimCode = "11000"))
+
+        viewModel.openProduct("p1")
+        advanceUntilIdle()
+
+        assertEquals("Eau minérale", viewModel.uiState.value.editor!!.ciqualFoodName)
+    }
+
+    @Test
+    fun `the Ciqual name lookup failing keeps the code fallback`() = runTest {
+        val viewModel = viewModel(pasta.copy(ciqualAlimCode = "11000"))
+
+        viewModel.openProduct("p1")
+        advanceUntilIdle()
+
+        val editor = viewModel.uiState.value.editor!!
+        assertNull(editor.ciqualFoodName)
+        assertEquals("11000", editor.draft.ciqualAlimCode)
+    }
+
+    @Test
+    fun `a late Ciqual answer after another pick does not override the picked name`() = runTest {
+        coEvery { productRepository.getCiqualFood("11000") } returns Result.success(CiqualFood("11000", "Eau minérale"))
+        val viewModel = viewModel(pasta.copy(ciqualAlimCode = "11000"))
+
+        viewModel.openProduct("p1")
+        viewModel.pickCiqual(CiqualFood("9811", "Pâtes alimentaires"))
+        advanceUntilIdle()
+
+        assertEquals("Pâtes alimentaires", viewModel.uiState.value.editor!!.ciqualFoodName)
+    }
+
+    @Test
+    fun `a late Ciqual answer after closing the sheet opens nothing`() = runTest {
+        coEvery { productRepository.getCiqualFood("11000") } returns Result.success(CiqualFood("11000", "Eau minérale"))
+        val viewModel = viewModel(pasta.copy(ciqualAlimCode = "11000"))
+
+        viewModel.openProduct("p1")
+        viewModel.closeProduct()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.editor)
     }
 
     @Test

@@ -19,6 +19,10 @@ class ProductRepository(
         apiService.searchCiqualFoods(query)
     }
 
+    suspend fun getCiqualFood(code: String): Result<CiqualFood> = runCatching {
+        apiService.getCiqualFood(code)
+    }
+
     suspend fun getProduct(id: String): Result<Product> = runCatching {
         apiService.getProduct(id)
     }

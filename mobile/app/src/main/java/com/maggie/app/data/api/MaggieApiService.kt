@@ -2049,6 +2049,10 @@ class MaggieApiService(
         }.body()
     }
 
+    suspend fun getCiqualFood(alimCode: String): CiqualFood {
+        return client.get("$baseUrl/ciqual/foods/$alimCode").orRefusal().body()
+    }
+
     // Meals
     /** [fromDay] and [toDay] are days (`YYYY-MM-DD`), both ends included. */
     suspend fun getMeals(fromDay: String? = null, toDay: String? = null): List<Meal> {
