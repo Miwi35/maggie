@@ -267,7 +267,7 @@ private fun Footer(saving: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
                 .clickable(enabled = !saving, role = Role.Button, onClick = onSave)
                 .testTag(UiTags.INGREDIENT_SHEET_SAVE),
             contentAlignment = Alignment.Center,
-        ) { Text("Enregistrer", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = androidx.compose.ui.graphics.Color(0xFF14121C)) }
+        ) { Text("Enregistrer", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = surface.background) }
     }
 }
 

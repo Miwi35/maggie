@@ -101,7 +101,8 @@ tags:
 - tapOn:
     id: "ingredient_sheet_save"
 - extendedWaitUntil:
-    visible: "Rechercher un ingrédient"
+    visible:
+      id: "ingredient_search_field"
     timeout: 20000
 - tapOn:
     id: "ingredient_search_field"
