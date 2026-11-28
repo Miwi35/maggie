@@ -54,3 +54,8 @@ def test_the_approval_logic_left_the_routes():
 def test_the_message_repository_is_sql_only():
     imported = _imported(APP_DIR / "db" / "message_repository.py")
     assert not any(_is(m, "app.mercure") or _is(m, "app.memory") for m in imported)
+
+
+def test_the_context_repository_is_sql_only():
+    imported = _imported(APP_DIR / "db" / "context_repository.py")
+    assert not any(_is(m, "app.mercure") or _is(m, "app.memory") or _is(m, "app.llm") or _is(m, "app.domain") for m in imported)

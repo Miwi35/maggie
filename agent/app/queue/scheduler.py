@@ -15,6 +15,7 @@ from app.db.journal_repository import journal_repo
 from app.db.memory_night_repository import DONE
 from app.db.message_repository import message_repo
 from app.db.pending_action_repository import pending_action_repo
+from app.domain.conversation.contexts import context_service
 from app.llm.context_summary import context_summarizer
 from app.llm.gateway import LLMGateway
 from app.llm.style_synthesis import style_synthesizer
@@ -272,7 +273,7 @@ async def _retire_context(ctx: ConversationContext, status: ContextStatus, idle_
     try:
         # Never raises, and does nothing when no message came in since the last summary.
         await context_summarizer.summarize(context_id)
-        return await context_repo.update_status(context_id, status, idle_before=idle_before) is not None
+        return await context_service.update_status(context_id, status, idle_before=idle_before) is not None
     except Exception as e:
         logger.error(f"Could not move context {context_id} to {status.value}: {e}")
         return False

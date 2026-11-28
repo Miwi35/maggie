@@ -295,7 +295,7 @@ class TestSystemPrompts:
 
         with (
             patch("app.prompt_sources.last_exchange_section", last_exchange_section),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -316,7 +316,7 @@ class TestSystemPrompts:
 
         with (
             patch("app.prompt_sources.last_exchange_section", last_exchange_section),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])
@@ -334,7 +334,7 @@ class TestSystemPrompts:
 
         with (
             patch("app.prompt_sources.last_exchange_section", last_exchange_section),
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.prompt_sources.skill_index") as skills,
         ):
             contexts.find_active = AsyncMock(return_value=[])

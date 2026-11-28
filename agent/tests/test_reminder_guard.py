@@ -367,7 +367,7 @@ async def stream_turn(client, question: str, offered: list[dict] = OFFERED) -> t
         patch("app.llm.history.message_repo") as history_repo,
         patch("app.llm.history.context_repo") as history_contexts,
         patch("app.llm.contexts.message_repo") as routing_repo, patch("app.llm.contexts.message_service", routing_repo),
-        patch("app.llm.contexts.context_repo") as context_repo,
+        patch("app.llm.contexts.context_repo") as context_repo, patch("app.llm.contexts.context_service", context_repo),
         patch("app.llm.streaming.context_repo") as tool_log,
         patch("app.runtime.loop.record_llm_usage"),
         patch("app.prompt_sources.skill_index") as prompt_skills,

@@ -45,7 +45,7 @@ class TestStreamingGateway:
     async def test_resolve_context_creates_new(self):
         """When no contexts exist, creates a new one."""
         with (
-            patch("app.llm.contexts.context_repo") as mock_repo,
+            patch("app.llm.contexts.context_repo") as mock_repo, patch("app.llm.contexts.context_service", mock_repo),
             patch("app.llm.streaming.message_repo") as mock_msg_repo, patch("app.llm.streaming.message_service", mock_msg_repo),
         ):
             mock_repo.find_active = AsyncMock(return_value=[])
@@ -77,7 +77,7 @@ class TestStreamingGateway:
     async def test_resolve_context_matches_existing(self):
         """When an existing context matches, returns it."""
         with (
-            patch("app.llm.contexts.context_repo") as mock_repo,
+            patch("app.llm.contexts.context_repo") as mock_repo, patch("app.llm.contexts.context_service", mock_repo),
             patch("app.llm.streaming.message_repo") as mock_msg_repo, patch("app.llm.streaming.message_service", mock_msg_repo),
         ):
             existing = MagicMock()
@@ -107,7 +107,7 @@ class TestStreamingGateway:
     @pytest.mark.asyncio
     async def test_resolve_context_returns_none_on_error(self):
         """On LLM error, returns None gracefully."""
-        with patch("app.llm.contexts.context_repo") as mock_repo:
+        with patch("app.llm.contexts.context_repo") as mock_repo, patch("app.llm.contexts.context_service", mock_repo):
             mock_repo.find_active = AsyncMock(return_value=[])
 
             gw = Container().streaming_gateway
@@ -130,7 +130,7 @@ class TestStreamingGateway:
     async def test_resolve_context_carries_the_summary(self):
         """The Mind panel replaces the whole context on this event — a missing summary erases it (MAG-11)."""
         with (
-            patch("app.llm.contexts.context_repo") as mock_repo,
+            patch("app.llm.contexts.context_repo") as mock_repo, patch("app.llm.contexts.context_service", mock_repo),
             patch("app.llm.streaming.message_repo") as mock_msg_repo, patch("app.llm.streaming.message_service", mock_msg_repo),
         ):
             existing = MagicMock()
@@ -156,7 +156,7 @@ class TestStreamingGateway:
     @pytest.mark.asyncio
     async def test_resolve_context_new_has_no_summary_yet(self):
         with (
-            patch("app.llm.contexts.context_repo") as mock_repo,
+            patch("app.llm.contexts.context_repo") as mock_repo, patch("app.llm.contexts.context_service", mock_repo),
             patch("app.llm.streaming.message_repo") as mock_msg_repo, patch("app.llm.streaming.message_service", mock_msg_repo),
         ):
             mock_repo.find_active = AsyncMock(return_value=[])
@@ -196,7 +196,7 @@ def _context(
 async def _system_blocks(contexts: list, current_context_id: str | None = None) -> list[dict]:
     """The system blocks the gateway would send, with everything but the contexts emptied."""
     with (
-        patch("app.llm.contexts.context_repo") as repo,
+        patch("app.llm.contexts.context_repo") as repo, patch("app.llm.contexts.context_service", repo),
         patch("app.prompt_sources.skill_index") as skills,
         patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
     ):
@@ -296,7 +296,7 @@ class TestSummaryTrigger:
             await release.wait()
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", AsyncMock(return_value=[{"role": "user", "content": "Il me faut de la farine"}])),
             patch("app.prompt_sources.skill_index") as skills,
@@ -323,7 +323,7 @@ class TestSummaryTrigger:
 
     async def test_it_summarizes_the_thread_the_exchange_landed_in(self):
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", AsyncMock(return_value=[{"role": "user", "content": "Il me faut de la farine"}])),
             patch("app.prompt_sources.skill_index") as skills,
@@ -358,7 +358,7 @@ class TestSummaryTrigger:
             return [{"role": "user", "content": "Il me faut de la farine"}]
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", history),
             patch("app.prompt_sources.skill_index") as skills,
@@ -405,7 +405,7 @@ class TestSummaryTrigger:
             return [{"role": "user", "content": "Il me faut de la farine"}]
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", history),
             patch("app.prompt_sources.skill_index") as skills,
@@ -427,7 +427,7 @@ class TestSummaryTrigger:
 
     async def test_a_run_with_no_context_summarizes_nothing(self):
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", AsyncMock(return_value=[{"role": "user", "content": "Il me faut de la farine"}])),
             patch("app.prompt_sources.skill_index") as skills,
@@ -475,7 +475,7 @@ class TestWhatTheToolsSaidIsStored:
 
     async def _answer(self, gw) -> dict:
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.context_repo") as thread,
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", AsyncMock(return_value=[{"role": "user", "content": "Ma liste ?"}])),
@@ -630,7 +630,7 @@ class TestStreamedExchangeReachesOtherDevices:
         publish = AsyncMock()
 
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.build_history", AsyncMock(return_value=[{"role": "user", "content": "Bonjour"}])),
             patch("app.prompt_sources.skill_index") as skills,
             patch("app.llm.streaming.context_summarizer") as summarizer,
@@ -770,7 +770,7 @@ class TestWebSearchStreamed:
     async def _run(self, gw, **kwargs):
         events = []
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.context_repo"),
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", AsyncMock(return_value=[{"role": "user", "content": "Toussaint ?"}])),

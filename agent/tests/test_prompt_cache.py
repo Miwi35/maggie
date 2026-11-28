@@ -411,7 +411,7 @@ class TestSharedToolPrefix:
             gateway._resolve_proaction_context = AsyncMock(return_value=None)
             with (
                 patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
-                patch("app.llm.contexts.context_repo") as contexts,
+                patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
                 patch("app.runtime.loop.note_provider_success", AsyncMock()),
             ):
                 contexts.find_active = AsyncMock(return_value=[])
@@ -433,7 +433,7 @@ class TestStreamingSystemPrompt:
 
         with (
             patch("app.prompt_sources.skill_index", index),
-            patch("app.llm.contexts.context_repo") as context_repo,
+            patch("app.llm.contexts.context_repo") as context_repo, patch("app.llm.contexts.context_service", context_repo),
             patch("app.prompt_sources.current_datetime_line", return_value="Nous sommes lundi, il est 9h."),
         ):
             context_repo.find_active = AsyncMock(return_value=[context])

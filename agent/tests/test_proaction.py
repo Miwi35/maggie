@@ -146,7 +146,7 @@ class TestProactionHistory:
     @staticmethod
     async def _volatile_block(contexts: list) -> str:
         with (
-            patch("app.llm.contexts.context_repo") as repo,
+            patch("app.llm.contexts.context_repo") as repo, patch("app.llm.contexts.context_service", repo),
             patch("app.prompt_sources.skill_index") as skills,
             patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         ):
@@ -177,7 +177,7 @@ class TestProactionHistory:
     async def test_they_stay_out_of_the_cached_prefix(self):
         """A summary changes while the personality does not — caching it would waste the prefix."""
         with (
-            patch("app.llm.contexts.context_repo") as repo,
+            patch("app.llm.contexts.context_repo") as repo, patch("app.llm.contexts.context_service", repo),
             patch("app.prompt_sources.skill_index") as skills,
             patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
         ):

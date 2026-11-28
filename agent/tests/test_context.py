@@ -12,6 +12,7 @@ from app.api.routes import router
 from app.auth import get_current_user_id
 from app.db.context_model import ContextStatus, ConversationContext
 from app.db.context_repository import context_repo
+from app.domain.conversation.contexts import context_service
 
 
 class TestContextModel:
@@ -100,7 +101,7 @@ class TestContextRepositorySummary:
         ctx = await context_repo.create("user-1", "Courses de la semaine")
         chat_db.published.reset_mock()
 
-        await context_repo.set_summary(str(ctx.id), "Deux kilos de farine à acheter.")
+        await context_service.set_summary(str(ctx.id), "Deux kilos de farine à acheter.")
 
         # The summary is written after the stream closed: Mercure is the only way it
         # reaches a Mind panel that is already open.
@@ -212,7 +213,7 @@ class TestContextRepositoryLifecycle:
         ctx = await context_repo.create("user-1", "Courses")
         chat_db.published.reset_mock()
 
-        updated = await context_repo.update_status(str(ctx.id), ContextStatus.CLOSED)
+        updated = await context_service.update_status(str(ctx.id), ContextStatus.CLOSED)
 
         assert updated.status == ContextStatus.CLOSED
         assert updated.closed_at is not None
@@ -256,7 +257,7 @@ class TestContextRepositoryLifecycle:
         before = (await context_repo.get(str(ctx.id))).updated_at
         chat_db.published.reset_mock()
 
-        touched = await context_repo.touch(str(ctx.id))
+        touched = await context_service.touch(str(ctx.id))
 
         assert touched.status == ContextStatus.ACTIVE
         assert touched.updated_at > before
@@ -268,7 +269,7 @@ class TestContextRepositoryLifecycle:
         await context_repo.update_status(str(ctx.id), ContextStatus.DORMANT)
         chat_db.published.reset_mock()
 
-        touched = await context_repo.touch(str(ctx.id))
+        touched = await context_service.touch(str(ctx.id))
 
         assert touched.status == ContextStatus.ACTIVE
         assert (await context_repo.get(str(ctx.id))).status == ContextStatus.ACTIVE
@@ -279,13 +280,13 @@ class TestContextRepositoryLifecycle:
         ctx = await context_repo.create("user-1", "Courses")
         await context_repo.update_status(str(ctx.id), ContextStatus.CLOSED)
 
-        touched = await context_repo.touch(str(ctx.id))
+        touched = await context_service.touch(str(ctx.id))
 
         assert touched.status == ContextStatus.ACTIVE
         assert touched.closed_at is None
 
     async def test_touch_unknown_context_does_nothing(self, chat_db):
-        assert await context_repo.touch("does-not-exist") is None
+        assert await context_service.touch("does-not-exist") is None
         chat_db.published.assert_not_awaited()
 
 

@@ -189,7 +189,7 @@ def chat_db():
     with (
         patch("app.db.context_repository.agent_session", open_session),
         patch("app.db.message_repository.agent_session", open_session),
-        patch("app.db.context_repository.context_repo.publisher.publish", new=published),
+        patch("app.domain.conversation.contexts.context_service.publisher.publish", new=published),
         patch("app.domain.conversation.service.message_service.publisher.publish", new=chat_published),
     ):
         yield ChatDb(session=open_session, published=published, chat_published=chat_published)

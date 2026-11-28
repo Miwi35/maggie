@@ -13,6 +13,7 @@ from app.container import container
 from app.db.context_repository import context_repo
 from app.db.message_repository import message_repo
 from app.db.models import NOTHING_SAID
+from app.domain.conversation.contexts import context_service
 from app.domain.conversation.service import message_service
 from app.llm.context_summary import context_summarizer
 from app.llm.duplicates import find_duplicated_turn, find_settled_answer, normalize, user_lock
@@ -306,7 +307,7 @@ async def get_contexts(
 @router.delete("/contexts/{context_id}")
 async def delete_context(context_id: str, user_id: str = Depends(get_current_user_id)):
     """Delete one of the caller's threads and its messages (MAG-342). 404 for another user's, like an unknown one."""
-    deleted_messages = await context_repo.delete_with_messages(context_id, user_id)
+    deleted_messages = await context_service.delete_with_messages(context_id, user_id)
     if deleted_messages is None:
         raise HTTPException(status_code=404, detail="Context not found")
     return {"deletedMessages": deleted_messages}

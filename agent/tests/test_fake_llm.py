@@ -1171,7 +1171,7 @@ class TestTheRealStreamingGateway:
             patch("app.llm.history.message_repo") as history_repo,
             patch("app.llm.history.context_repo") as history_contexts,
             patch("app.llm.contexts.message_repo") as routing_repo, patch("app.llm.contexts.message_service", routing_repo),
-            patch("app.llm.contexts.context_repo") as context_repo,
+            patch("app.llm.contexts.context_repo") as context_repo, patch("app.llm.contexts.context_service", context_repo),
             patch("app.runtime.loop.record_llm_usage"),
         ):
             # The route persists the user message before streaming, so history
@@ -1752,7 +1752,7 @@ class TestTheShippedFixtures:
         thread.label = "Conversation e2e"
         thread.summary = "Résumé e2e : l'utilisateur organise sa semaine avec Maggie."
         thread.status = ContextStatus.ACTIVE
-        with patch("app.llm.contexts.context_repo") as repo:
+        with patch("app.llm.contexts.context_repo") as repo, patch("app.llm.contexts.context_service", repo):
             repo.find_active = AsyncMock(return_value=[thread])
             section = await active_contexts_section("user-1")
 

@@ -262,7 +262,7 @@ class TestAStoppedTurnKeepsWhatItDid:
     @staticmethod
     async def _run(gw, stopped, release, started):
         with (
-            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_repo") as contexts, patch("app.llm.contexts.context_service", contexts),
             patch("app.llm.streaming.context_repo") as thread,
             patch("app.llm.streaming.message_repo") as messages, patch("app.llm.streaming.message_service", messages),
             patch("app.llm.streaming.build_history", AsyncMock(return_value=[{"role": "user", "content": "Crée"}])),
