@@ -241,7 +241,7 @@ class TestThePolicyGuard:
 
         with (
             patch("app.llm.tools.policy_engine", self.POLICY),
-            patch("app.llm.tools.pending_action_repo", repo),
+            patch("app.llm.tools.pending_action_service", repo),
             patch("app.llm.tools.mcp_client") as mcp,
             patch("app.llm.tools.build_summary", new_callable=AsyncMock) as summary,
         ):

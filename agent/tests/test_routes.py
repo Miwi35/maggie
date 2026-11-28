@@ -527,6 +527,21 @@ def answered(action: PendingAction, status: PendingActionStatus, result: str | N
 
 
 class TestApprovals:
+
+    @pytest.fixture(autouse=True)
+    def writes_through_the_patched_repo(self):
+        """`PendingActionService` writes through the repository the tests patch on the approval service."""
+        from app.domain.approvals import pending, service
+
+        class Forward:
+            def __getattr__(self, name):
+                return getattr(service.pending_action_repo, name)
+
+        with (
+            patch.object(pending, "pending_action_repo", Forward()),
+            patch.object(pending.pending_action_service.publisher, "publish", new=AsyncMock()),
+        ):
+            yield
     @pytest.fixture(autouse=True)
     def fresh_approvals(self):
         container.__dict__.pop("approvals", None)
@@ -706,7 +721,7 @@ class TestApprovals:
             "delete_event", {"eventId": "evt-1"}, "test-user", source="approval"
         )
         # Claimed before the call runs, outcome written after it.
-        mock_repo.decide.assert_awaited_once_with("act-1", PendingActionStatus.APPROVED)
+        mock_repo.decide.assert_awaited_once_with("act-1", PendingActionStatus.APPROVED, None)
         mock_repo.settle.assert_awaited_once_with("act-1", PendingActionStatus.APPROVED, '{"deleted": true}')
 
         # The announcement: no tools, the validated call and its result in the prompt.
@@ -808,7 +823,7 @@ class TestApprovals:
 
         assert response.status_code == 200
         assert response.json()["status"] == "denied"
-        mock_repo.decide.assert_awaited_once_with("act-1", PendingActionStatus.DENIED)
+        mock_repo.decide.assert_awaited_once_with("act-1", PendingActionStatus.DENIED, None)
         mock_gateway.tool_router.call_tool.assert_not_awaited()
         mock_loop.assert_not_awaited()
 

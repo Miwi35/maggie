@@ -212,7 +212,7 @@ def pending_db():
     from sqlalchemy.pool import StaticPool
 
     from app.db.pending_action_model import PendingAction
-    from app.db.pending_action_repository import pending_action_repo
+    from app.domain.approvals.pending import pending_action_service
 
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     PendingAction.__table__.create(engine)
@@ -224,7 +224,7 @@ def pending_db():
     published = AsyncMock()
     with (
         patch("app.db.pending_action_repository.agent_session", open_session),
-        patch.object(pending_action_repo.publisher, "publish", new=published),
+        patch.object(pending_action_service.publisher, "publish", new=published),
     ):
         yield PendingDb(session=open_session, published=published)
     engine.dispose()

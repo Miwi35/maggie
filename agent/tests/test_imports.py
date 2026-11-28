@@ -64,3 +64,8 @@ def test_the_context_repository_is_sql_only():
 def test_the_instruction_repository_is_sql_only():
     imported = _imported(APP_DIR / "db" / "instruction_repository.py")
     assert not any(_is(m, "app.mercure") or _is(m, "app.memory") or _is(m, "app.llm") or _is(m, "app.domain") for m in imported)
+
+
+def test_the_pending_action_repository_is_sql_only():
+    imported = _imported(APP_DIR / "db" / "pending_action_repository.py")
+    assert not any(_is(m, "app.mercure") or _is(m, "app.memory") or _is(m, "app.llm") or _is(m, "app.domain") for m in imported)

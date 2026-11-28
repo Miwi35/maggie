@@ -113,7 +113,7 @@ class TestWithdrawTurn:
     async def test_what_the_answers_tools_did_is_carried_and_its_cards_abandoned(self, chat_db):
         await _turn(chat_db, blocks=record(CALLS))
 
-        with patch.object(replace.pending_action_repo, "decide", AsyncMock()) as decide:
+        with patch.object(replace.pending_action_service, "decide", AsyncMock()) as decide:
             note = await withdraw_turn("test-user", "u1")
 
         assert 'create_event({"title":"Test à elle"})' in note

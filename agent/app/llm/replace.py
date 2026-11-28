@@ -19,7 +19,7 @@ from fastapi import HTTPException
 
 from app.db.message_repository import message_repo
 from app.db.pending_action_model import PendingActionStatus
-from app.db.pending_action_repository import pending_action_repo
+from app.domain.approvals.pending import pending_action_service
 from app.domain.conversation.service import message_service
 from app.llm.streaming import answer_message_id
 from app.llm.tool_failures import PENDING_APPROVAL_STATUS, tool_result_status
@@ -82,7 +82,7 @@ async def abandon_approvals(blocks: Any) -> None:
     """Deny the cards a withdrawn or stopped turn left waiting, so they leave the screen."""
     for approval_id in pending_approvals(blocks):
         try:
-            await pending_action_repo.decide(approval_id, PendingActionStatus.DENIED)
+            await pending_action_service.decide(approval_id, PendingActionStatus.DENIED)
         except Exception as exc:
             logger.warning(f"Could not abandon the approval {approval_id}: {exc}")
 
