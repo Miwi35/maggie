@@ -1,5 +1,9 @@
 """Prometheus metrics for Maggie Agent Hub."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from prometheus_client import Counter, Gauge, Histogram
 
 # ---------------------------------------------------------------------------
@@ -177,6 +181,55 @@ def usage_kwargs(usage) -> dict[str, int]:
     }
 
 
+def cost_usd(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    cache_read_input_tokens: int = 0,
+    cache_creation_input_tokens: int = 0,
+    cache_creation_1h_input_tokens: int = 0,
+) -> float:
+    """What one call cost in dollars, at the `PRICING` of its model (the default one when it is not listed)."""
+    input_price, output_price = PRICING.get(model, DEFAULT_PRICING)
+    cache_read_multiplier = CACHE_READ_MULTIPLIER_BY_MODEL.get(model, CACHE_READ_MULTIPLIER)
+    return (
+        input_tokens * input_price
+        + (cache_creation_input_tokens - cache_creation_1h_input_tokens) * input_price * CACHE_WRITE_MULTIPLIER
+        + cache_creation_1h_input_tokens * input_price * CACHE_WRITE_1H_MULTIPLIER
+        + cache_read_input_tokens * input_price * cache_read_multiplier
+        + output_tokens * output_price
+    ) / 1_000_000
+
+
+# The usage of the turn being run, by model (MAG-1084): every call `record_llm_usage` counts adds to it, the checker's
+# and the recall's included. None outside a turn: a call there is counted in the metrics alone.
+_TURN_USAGE: ContextVar[dict | None] = ContextVar("turn_usage", default=None)
+
+
+@contextmanager
+def turn_usage(initial: dict | None = None) -> Iterator[dict]:
+    """Count the model calls made inside as one turn's: `{model: {input, output, cacheRead, cacheWrite, costUsd}}`.
+
+    `initial` is what earlier ticks of the same run already counted (the night, cut into ticks). The tasks started
+    inside share the count: they copy the context, and with it the same dict.
+    """
+    usage = {model: dict(kept) for model, kept in (initial or {}).items()}
+    token = _TURN_USAGE.set(usage)
+    try:
+        yield usage
+    finally:
+        try:
+            _TURN_USAGE.reset(token)
+        except ValueError:
+            # Closed from another context (a streamed turn's generator finalised elsewhere): nothing to restore.
+            _TURN_USAGE.set(None)
+
+
+def current_turn_usage() -> dict | None:
+    """The usage of the turn being run, by model; None outside a turn."""
+    return _TURN_USAGE.get()
+
+
 def record_llm_usage(
     model: str,
     call_type: str,
@@ -200,14 +253,21 @@ def record_llm_usage(
     LLM_REQUESTS.labels(model=model, call_type=call_type, status=status).inc()
     LLM_REQUEST_DURATION.labels(model=model, call_type=call_type).observe(duration_seconds)
 
-    # Estimate cost
-    input_price, output_price = PRICING.get(model, DEFAULT_PRICING)
-    cache_read_multiplier = CACHE_READ_MULTIPLIER_BY_MODEL.get(model, CACHE_READ_MULTIPLIER)
-    cost = (
-        input_tokens * input_price
-        + (cache_creation_input_tokens - cache_creation_1h_input_tokens) * input_price * CACHE_WRITE_MULTIPLIER
-        + cache_creation_1h_input_tokens * input_price * CACHE_WRITE_1H_MULTIPLIER
-        + cache_read_input_tokens * input_price * cache_read_multiplier
-        + output_tokens * output_price
-    ) / 1_000_000
+    cost = cost_usd(
+        model,
+        input_tokens,
+        output_tokens,
+        cache_read_input_tokens,
+        cache_creation_input_tokens,
+        cache_creation_1h_input_tokens,
+    )
     LLM_COST_USD.labels(model=model, call_type=call_type).inc(cost)
+
+    usage = _TURN_USAGE.get()
+    if usage is not None:
+        kept = usage.setdefault(model, {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "costUsd": 0.0})
+        kept["input"] += input_tokens
+        kept["output"] += output_tokens
+        kept["cacheRead"] += cache_read_input_tokens
+        kept["cacheWrite"] += cache_creation_input_tokens
+        kept["costUsd"] += cost

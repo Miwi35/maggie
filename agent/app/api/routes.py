@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.api.activity_routes import router as activity_router
 from app.api.approval_routes import router as approval_router
 from app.api.chat_routes import router as chat_router
 from app.api.memory_routes import router as memory_router
@@ -18,6 +19,7 @@ router.include_router(chat_router)
 router.include_router(message_router)
 router.include_router(approval_router)
 router.include_router(proaction_router)
+router.include_router(activity_router)
 router.include_router(settings_router)
 router.include_router(voice_router)
 router.include_router(skill_router)

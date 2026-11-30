@@ -122,6 +122,8 @@ class ContextRepository:
                 text("ALTER TABLE instruction ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1")
             )
             await conn.execute(text("ALTER TABLE agent_journal_run ADD COLUMN IF NOT EXISTS versions JSONB"))
+            # MAG-1084 — what each model a run spoke to cost it.
+            await conn.execute(text("ALTER TABLE agent_journal_run ADD COLUMN IF NOT EXISTS usage_by_model JSONB"))
             await conn.execute(
                 text(
                     "INSERT INTO agent_rule_version "

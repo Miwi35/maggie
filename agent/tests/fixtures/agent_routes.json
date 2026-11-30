@@ -37,6 +37,11 @@
     ],
     [
       "GET",
+      "/activity",
+      null
+    ],
+    [
+      "GET",
       "/approvals",
       null
     ],
@@ -317,6 +322,7 @@
     ]
   ],
   "paths": [
+    "/activity",
     "/approvals",
     "/approvals/{approval_id}/approve",
     "/approvals/{approval_id}/deny",

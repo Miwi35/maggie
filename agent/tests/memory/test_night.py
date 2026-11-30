@@ -990,6 +990,42 @@ class TestBoundedAndResumable:
         assert len(consolidated) == 3 and len(set(consolidated)) == 3, "each conversation read once"
         assert model.calls == 3 + 3 + 1, "3 cartes, 3 conversations, 1 look at regularities; nothing asked twice"
 
+    async def test_a_night_pass_writes_one_journal_line_with_the_usage_of_all_its_ticks(self, env, chat_db, monkeypatch):
+        """MAG-1084: the activity journal gets the pass once it ends, with what every tick of it cost."""
+        from app import metrics
+        from app.db.journal_repository import journal_repo
+
+        await self.three(chat_db, env)
+        monkeypatch.setattr(settings, "memory_night_tick_calls", 4)
+        model = NightModel()
+        night = keeper(env, model)
+
+        with patch("app.memory.night.record_llm_usage", metrics.record_llm_usage):
+            first = await run(night)
+            assert first.status == "running"
+            journal_repo.record_night.assert_not_awaited()
+            second = await run(night, NOW + timedelta(minutes=10), force=False)
+
+        assert second.status == "done"
+        journal_repo.record_night.assert_awaited_once()
+        user_id, day, _started, duration_ms, line, usage = journal_repo.record_night.await_args.args
+        assert (user_id, day, line) == (USER_A, TODAY, summary_line(second))
+        assert duration_ms >= 0
+        [kept] = usage.values()
+        assert (kept["input"], kept["output"]) == (100 * model.calls, 50 * model.calls), "every tick counted"
+        assert kept["costUsd"] > 0
+
+    async def test_a_journal_that_cannot_be_written_never_stops_the_night(self, env, chat_db):
+        from app.db.journal_repository import journal_repo
+
+        await self.three(chat_db, env)
+        journal_repo.record_night.side_effect = RuntimeError("journal down")
+
+        run_ = await run(keeper(env, NightModel()))
+
+        assert run_.status == "done"
+        journal_repo.record_night.assert_awaited_once()
+
     async def test_the_pass_ends_incomplete_when_it_spends_its_calls_and_says_so(self, env, chat_db, monkeypatch):
         await self.three(chat_db, env)
         monkeypatch.setattr(settings, "memory_night_max_calls", 2)

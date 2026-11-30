@@ -10,6 +10,7 @@ from app.background.scheduler import generate_proactions
 from app.container import container
 from app.db.journal_model import PLANNING, PROACTION
 from app.db.journal_repository import journal_repo
+from app.domain.activity import with_origin
 from app.domain.conversation.service import message_service
 from app.domain.proactions import api as proactions_api
 from app.llm.context_summary import context_summarizer
@@ -137,30 +138,6 @@ async def execute_user_proaction(
     return {"id": proaction_id, "dryRun": dry_run, **result}
 
 
-def _with_origin(entries: list[dict]) -> list[dict]:
-    """Each proaction run gets the planning that scheduled it, when the journal still has it: its origin.
-
-    The instructions that planning read are the closest the journal comes to « the instruction it came
-    from »: the model chose among them, and nothing records which one.
-    """
-    planned_by = {
-        scheduled["id"]: entry
-        for entry in reversed(entries)
-        if entry["kind"] == PLANNING
-        for scheduled in entry["scheduled"]
-        if scheduled.get("id")
-    }
-    for entry in entries:
-        if entry["kind"] == PROACTION:
-            planning = planned_by.get(entry["proactionId"])
-            entry["origin"] = (
-                {"planningId": planning["id"], "day": planning["day"], "instructions": planning["instructions"]}
-                if planning
-                else None
-            )
-    return entries
-
-
 @router.get("/journal")
 async def get_journal(
     days: int = Query(default=7, ge=1, le=366),
@@ -170,7 +147,7 @@ async def get_journal(
     since = datetime.now(UTC) - timedelta(days=days)
     # The chat turns kept beside them (MAG-995) are the evening review's, not this screen's.
     runs = await journal_repo.find_by_user(user_id, since, kinds=(PLANNING, PROACTION))
-    return _with_origin([run.to_dict() for run in runs])
+    return with_origin([run.to_dict() for run in runs])
 
 
 @router.post("/journal/planning")

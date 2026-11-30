@@ -286,6 +286,8 @@ def no_journal_write(request):
         patch("app.db.journal_repository.journal_repo.record_proaction", AsyncMock(return_value=JournalRun(id="j"))),
         # Every streamed chat turn is kept too (MAG-995).
         patch("app.db.journal_repository.journal_repo.record_chat", AsyncMock(return_value=JournalRun(id="j"))),
+        # And every night pass of the memory (MAG-1084).
+        patch("app.db.journal_repository.journal_repo.record_night", AsyncMock(return_value=JournalRun(id="j"))),
     ):
         yield
 

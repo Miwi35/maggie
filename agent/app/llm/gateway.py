@@ -20,6 +20,7 @@ from app.llm.provider_status import PROVIDER_UNAVAILABLE, alert_owner, provider_
 from app.llm.runner import ITERATION_LIMIT_MESSAGE, run_tool_loop
 from app.llm.tools import ToolRouter
 from app.llm.web_search import with_web_search
+from app.metrics import turn_usage
 from app.policy.checker import CheckedToolRouter, DelegationCheckedToolRouter
 from app.policy.engine import A2A_SOURCE
 from app.policy.origin import OriginToolRouter, owner_message_origin
@@ -112,7 +113,17 @@ class LLMGateway:
         self.tool_router = tool_router
         self.system_prompt = system_prompt
 
-    async def proaction(
+    async def proaction(self, prompt: str, user_id: str, **options) -> dict:
+        """Execute a proaction prompt (`_proaction`), its usage kept by model under `usage_by_model` (MAG-1084).
+
+        Every model call of the run is counted, the checker's, the recall's and the review's included.
+        """
+        with turn_usage() as usage:
+            result = await self._proaction(prompt, user_id, **options)
+        result["usage_by_model"] = usage
+        return result
+
+    async def _proaction(
         self,
         prompt: str,
         user_id: str,
