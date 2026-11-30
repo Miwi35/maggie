@@ -15,6 +15,9 @@ import { FinanceProjectsPage } from '../pages/FinanceProjectsPage.js'
 
 const JSON_ONLY = { Accept: 'application/json' }
 
+// both tests count the account's advisor drafts: side by side, one sees the other's
+test.describe.configure({ mode: 'serial' })
+
 interface StoredScenario {
   id: string
   name: string
