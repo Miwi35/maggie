@@ -1,0 +1,18 @@
+# « Tous les vendredis à 18 h, faites-moi le point budget » (MAG-1076): a run of Maggie that comes
+# back with no condition is ONE series (`rrule`), never a planning directive nor a run per date.
+# Its first occurrence is the Friday of next week (`${next_friday}`, Paris).
+name: proaction-series-budget
+description: One weekly series of proactions, every Friday at 18:00, starting the Friday of next week.
+
+match:
+  user_matches: "tous les vendredis à 18 ?h,? faites-moi le point budget"
+
+turns:
+  - tools:
+      - name: schedule_proaction
+        input:
+          prompt: "Faites le point budget de la semaine avec monsieur."
+          scheduled_at: "${next_friday}T18:00:00"
+          summary: "Point budget"
+          rrule: "FREQ=WEEKLY;BYDAY=FR"
+  - text: "Chaque vendredi à 18 h, je vous fais le point budget, à partir de vendredi prochain."

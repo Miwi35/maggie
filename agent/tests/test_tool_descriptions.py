@@ -10,7 +10,7 @@ from app.native_tools import build_native_registry
 
 EXPECTED: dict[str, list[str]] = {
     "add_instruction": [
-        "a rule from the owner that lasts", "create_task with rrule", "create_skill", "memory_write_fiche",
+        "a rule from the owner that lasts", "create_task with rrule", "schedule_proaction with rrule", "create_skill", "memory_write_fiche",
         "list_instructions",
     ],
     "list_instructions": ["delete_instruction"],

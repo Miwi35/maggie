@@ -13,11 +13,12 @@ INSTRUCTION_TOOLS = [
         "name": "add_instruction",
         "description": (
             "Store a standing directive: a rule from the owner that lasts beyond this reply. "
-            "Two kinds, and the kind decides who reads it: 'planning' (a moment that comes back, hours not to "
-            "disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, "
-            "length) is injected into every reply. "
-            "'planning' is for when MAGGIE acts on her own; something the owner does that comes back is a "
-            "task (create_task with rrule), not a directive. "
+            "Two kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition "
+            "— the agenda, certain days —, hours not to disturb him) is read by her daily planning, which "
+            "schedules the runs; 'behavior' (tone, register, length) is injected into every reply. "
+            "'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no "
+            "condition is one series, schedule_proaction with rrule, not a directive; something the owner does that "
+            "comes back is a task (create_task with rrule), not a directive. "
             "A way to carry out a kind of request is a skill (create_skill), a fact about him or the people "
             "around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. "
             "A request for this reply only needs no directive. "
