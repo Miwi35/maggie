@@ -1,0 +1,67 @@
+appId: com.maggie.app.e2e
+name: 38-chat-steering
+tags:
+  - chat
+---
+# A message sent while Maggie answers joins her turn (MAG-1089, journey MAG-99).
+#
+# `07s-steer-sport-evening` streams the first step slowly, so the second message is sent while the
+# first words are on screen: « Arrêter » sits beside « Envoyer », the message is marked
+# « Pris en compte », and one single answer arrives, built from the day of the second message.
+#
+# Text selectors are regexes wrapped in `.*`, for the reason given in `01`.
+
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      e2e_journey: e2e/mobile/flows/38-chat-steering.yaml
+
+- runFlow: ../subflows/sign-in.yaml
+
+- runFlow: ../subflows/open-chat.yaml
+- extendedWaitUntil:
+    visible:
+      id: "chat_input"
+    timeout: 20000
+
+- tapOn:
+    id: "chat_input"
+- inputText: "Cale-moi une séance de sport cette semaine, en fin de journée."
+- tapOn:
+    id: "chat_send"
+
+# Maggie has started: the field is free, the stop is beside the send button.
+- extendedWaitUntil:
+    visible: ".*Je regarde vos soirées libres.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: "chat_stop"
+    timeout: 20000
+- tapOn:
+    id: "chat_input"
+- inputText: "Plutôt jeudi, mercredi j'ai le rugby du petit."
+- extendedWaitUntil:
+    visible:
+      id: "chat_send"
+    timeout: 20000
+- tapOn:
+    id: "chat_send"
+
+- extendedWaitUntil:
+    visible:
+      id: "chat_joined"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*Pris en compte.*"
+    timeout: 20000
+
+# One answer, from the day the second message gave.
+- extendedWaitUntil:
+    visible: ".*Entendu, je vous la cale jeudi en fin de journée.*"
+    timeout: 60000
+- assertNotVisible: ".*aucun scénario.*"
+- assertNotVisible:
+    id: "chat_stop"

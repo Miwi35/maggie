@@ -998,6 +998,10 @@ mobile:
     areas: [chat, realtime]
   e2e/mobile/flows/15-stop-and-correct.yaml:
     areas: [chat, realtime]
+  e2e/mobile/flows/38-chat-steering.yaml:
+    areas: [chat, realtime]
+    paths:
+      - 'agent/fixtures/fake-llm/07s-steer-sport-evening.yaml'
   e2e/mobile/flows/finance-treasury.yaml:
     areas: [finance]
     paths: [e2e/mobile/scripts/treasury-api.js]
