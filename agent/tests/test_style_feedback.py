@@ -21,6 +21,7 @@ from app.api.routes import router
 from app.db.instruction_model import Instruction, InstructionKind
 from app.db.message_repository import message_repo
 from app.db.models import Message
+from app.db.rule_version_model import RuleVersion
 from app.db.style_proposal_model import StyleProposal, StyleProposalStatus
 from app.db.style_proposal_repository import style_proposal_repo
 from app.db.user_setting_model import UserSetting
@@ -55,7 +56,7 @@ def db():
     from sqlalchemy.pool import StaticPool
 
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    for model in (Message, Instruction, StyleProposal, UserSetting):
+    for model in (Message, Instruction, StyleProposal, UserSetting, RuleVersion):
         model.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
 

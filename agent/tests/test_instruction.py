@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.db.instruction_model import Instruction, InstructionKind
 from app.db.instruction_repository import instruction_repo
+from app.db.rule_version_model import AUTHOR_MAGGIE
 
 
 class TestInstructionModel:
@@ -93,7 +94,7 @@ class TestInstructionTools:
 
         assert "inst123" in result
         mock_repo.store.assert_awaited_once_with(
-            "test-user", "Morning summary at 9", kind=InstructionKind.PLANNING
+            "test-user", "Morning summary at 9", kind=InstructionKind.PLANNING, author=AUTHOR_MAGGIE
         )
 
     @patch("app.instruction_tools.instruction_service")
@@ -110,7 +111,9 @@ class TestInstructionTools:
             user_id="test-user",
         )
 
-        mock_repo.store.assert_awaited_once_with("test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR)
+        mock_repo.store.assert_awaited_once_with(
+            "test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR, author=AUTHOR_MAGGIE
+        )
 
     @patch("app.instruction_tools.instruction_service")
     async def test_add_instruction_forgives_the_casing_of_the_kind(self, mock_repo):
@@ -126,7 +129,9 @@ class TestInstructionTools:
             user_id="test-user",
         )
 
-        mock_repo.store.assert_awaited_once_with("test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR)
+        mock_repo.store.assert_awaited_once_with(
+            "test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR, author=AUTHOR_MAGGIE
+        )
 
     @patch("app.instruction_tools.instruction_service")
     async def test_add_instruction_refuses_an_unknown_kind(self, mock_repo):

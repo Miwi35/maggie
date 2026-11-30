@@ -3,6 +3,8 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.db.rule_version_model import AUTHOR_MAGGIE, AUTHOR_OWNER, AUTHOR_SHIPPED, RULE_SKILL
+from app.db.rule_version_repository import rule_version_repo
 from app.db.skill_model import Skill
 from app.db.skill_repository import SkillRepository, skill_repo
 from app.mercure import topics
@@ -80,6 +82,14 @@ class SkillLocked(Exception):
     def __init__(self, name: str):
         super().__init__(name)
         self.name = name
+
+
+class UnknownVersion(Exception):
+    """The skill, or the version asked of it, does not exist; nothing was written."""
+
+
+class AlreadyActive(Exception):
+    """The version asked is the skill's active one; nothing was written."""
 
 
 class PassageNotFound(Exception):
@@ -170,7 +180,7 @@ class SkillIndex:
                 if existing is not None and not _is_superseded(entry.name, existing.content):
                     continue
                 await self.store.save(entry.name, entry.description, entry.tags, body.strip())
-                await self.repo.upsert(entry.name, entry.description, entry.tags, body.strip())
+                await self.repo.upsert(entry.name, entry.description, entry.tags, body.strip(), author=AUTHOR_SHIPPED)
                 seeded.append(entry.name)
             except Exception as e:
                 logger.warning(f"Failed to seed the shipped skill {path.name}: {e}")
@@ -203,7 +213,16 @@ class SkillIndex:
         return current is not None and current[0].locked
 
     async def create(
-        self, name: str, description: str, tags: list[str], content: str, user_id: str, by_owner: bool = False
+        self,
+        name: str,
+        description: str,
+        tags: list[str],
+        content: str,
+        user_id: str,
+        by_owner: bool = False,
+        *,
+        motivated_by: list[dict] | None = None,
+        note: str | None = None,
     ) -> SkillEntry:
         """Write a skill's file (replacing one of the same name), update the table and the index, publish to Mercure.
 
@@ -212,7 +231,9 @@ class SkillIndex:
             raise SkillLocked(name)
         content = content.strip()
         await self.store.save(name, description, tags, content, locked=by_owner)
-        skill = await self.repo.upsert(name, description, tags, content)
+        skill = await self.repo.upsert(
+            name, description, tags, content, author=_author(by_owner), motivated_by=motivated_by, note=note
+        )
         entry = _entry(skill)
         entry.locked = by_owner
         self._remember(entry)
@@ -227,6 +248,9 @@ class SkillIndex:
         content: str | None = None,
         user_id: str = "default",
         by_owner: bool = False,
+        *,
+        motivated_by: list[dict] | None = None,
+        note: str | None = None,
     ) -> SkillEntry | None:
         current = self.store.load(name)
         if current is None:
@@ -242,14 +266,25 @@ class SkillIndex:
         new_tags = entry.tags if tags is None else tags
         new_content = body if content is None else content.strip()
         await self.store.save(name, new_description, new_tags, new_content, locked=locked)
-        skill = await self.repo.upsert(name, new_description, new_tags, new_content)
+        skill = await self.repo.upsert(
+            name, new_description, new_tags, new_content, author=_author(by_owner), motivated_by=motivated_by, note=note
+        )
         entry = _entry(skill)
         entry.locked = locked
         self._remember(entry)
         await self._publish(user_id, {"name": entry.name, "description": entry.description, "tags": entry.tags})
         return entry
 
-    async def patch(self, name: str, old_text: str, new_text: str, user_id: str = "default") -> SkillEntry | None:
+    async def patch(
+        self,
+        name: str,
+        old_text: str,
+        new_text: str,
+        user_id: str = "default",
+        *,
+        motivated_by: list[dict] | None = None,
+        note: str | None = None,
+    ) -> SkillEntry | None:
         """Replace the one occurrence of `old_text` in the skill's text; the rest stays as it is."""
         current = self.store.load(name)
         if current is None:
@@ -263,7 +298,40 @@ class SkillIndex:
         count = body.count(old_text)
         if count != 1:
             raise PassageNotFound(count)
-        return await self.update(name, content=body.replace(old_text, new_text, 1), user_id=user_id)
+        return await self.update(
+            name,
+            content=body.replace(old_text, new_text, 1),
+            user_id=user_id,
+            motivated_by=motivated_by,
+            note=note,
+        )
+
+    async def revert(self, name: str, version: int, user_id: str = "default") -> SkillEntry:
+        """Bring back what version `version` said, file and table, as a new version by the owner (MAG-1080).
+
+        The lock stays as it is: a revert neither locks a skill nor unlocks it. Raises `UnknownVersion` (no such
+        skill or version) or `AlreadyActive` (the skill already says it)."""
+        stored = await self.repo.get(name)
+        target = await rule_version_repo.get_version(RULE_SKILL, name, version)
+        if stored is None or target is None:
+            raise UnknownVersion(name)
+        snapshot = dict(target.snapshot or {})
+        description = str(snapshot.get("description") or "")
+        tags = list(snapshot.get("tags") or [])
+        content = str(snapshot.get("content") or "")
+        active = (stored.description, list(stored.tags or []), stored.content)
+        if version == stored.version or active == (description, tags, content):
+            raise AlreadyActive(name)
+        locked = self._locked(name)
+        await self.store.save(name, description, tags, content, locked=locked)
+        skill = await self.repo.upsert(
+            name, description, tags, content, author=AUTHOR_OWNER, motivated_by=[], revert_of=version
+        )
+        entry = _entry(skill)
+        entry.locked = locked
+        self._remember(entry)
+        await self._publish(user_id, {"name": entry.name, "description": entry.description, "tags": entry.tags})
+        return entry
 
     async def delete(self, name: str, user_id: str = "default") -> bool:
         # The row first: a pass that pushed the file's deletion must not find the row and take it for a table to move.
@@ -311,8 +379,16 @@ class SkillIndex:
 
 def _entry(skill: Skill) -> SkillEntry:
     return SkillEntry(
-        name=skill.name, description=skill.description, tags=list(skill.tags or []), content=skill.content or ""
+        name=skill.name,
+        description=skill.description,
+        tags=list(skill.tags or []),
+        content=skill.content or "",
+        version=int(getattr(skill, "version", None) or 1),
     )
+
+
+def _author(by_owner: bool) -> str:
+    return AUTHOR_OWNER if by_owner else AUTHOR_MAGGIE
 
 
 skill_index = SkillIndex()

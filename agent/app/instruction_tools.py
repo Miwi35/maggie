@@ -2,6 +2,7 @@ import json
 
 from app.db.instruction_model import InstructionKind
 from app.db.instruction_repository import instruction_repo
+from app.db.rule_version_model import AUTHOR_MAGGIE
 from app.domain.instructions.service import instruction_service
 
 # Declared on the schemas so the model picks from the enum instead of inventing a kind.
@@ -103,7 +104,7 @@ async def handle_add_instruction(arguments: dict, user_id: str) -> str:
     kind = _parse_instruction_kind(arguments.get("kind"))
     if kind is None:
         return json.dumps({"error": f"'kind' must be one of {INSTRUCTION_KINDS}"})
-    instruction = await instruction_service.store(user_id, content, kind=kind)
+    instruction = await instruction_service.store(user_id, content, kind=kind, author=AUTHOR_MAGGIE)
     return json.dumps(instruction.to_dict())
 
 

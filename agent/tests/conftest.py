@@ -232,7 +232,7 @@ def pending_db():
 
 @pytest.fixture()
 def agent_db(tmp_path):
-    """In-memory database behind the memory, instruction and skill repositories (real queries, no mocks).
+    """In-memory database behind the memory, instruction, skill and rule version repositories (real queries, no mocks).
     The skills' files go to a folder of the test, with no bucket."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
@@ -241,6 +241,7 @@ def agent_db(tmp_path):
     from app.db.instruction_model import Instruction
     from app.db.memory_index_model import MemoryOutbox
     from app.db.memory_model import Memory
+    from app.db.rule_version_model import RuleVersion
     from app.db.skill_model import Skill
     from app.skills.store import skill_files
 
@@ -249,6 +250,7 @@ def agent_db(tmp_path):
     Instruction.__table__.create(engine)
     Skill.__table__.create(engine)
     MemoryOutbox.__table__.create(engine)
+    RuleVersion.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
 
     def open_session():
@@ -256,6 +258,7 @@ def agent_db(tmp_path):
 
     with (
         patch("app.db.memory_repository.agent_session", open_session),
+        patch("app.db.rule_version_repository.agent_session", open_session),
         patch("app.db.instruction_repository.agent_session", open_session),
         patch("app.db.skill_repository.agent_session", open_session),
         patch("app.db.memory_index_repository.agent_session", open_session),
@@ -284,6 +287,19 @@ def no_journal_write(request):
         # Every streamed chat turn is kept too (MAG-995).
         patch("app.db.journal_repository.journal_repo.record_chat", AsyncMock(return_value=JournalRun(id="j"))),
     ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def no_rule_versions_read(request):
+    """Keep the read of the rule versions a turn runs with (MAG-1080) off the database in tests that run a turn.
+
+    Tests that run on `agent_db` keep the real read.
+    """
+    if "agent_db" in request.fixturenames:
+        yield
+        return
+    with patch("app.domain.rules.versions.active_versions", AsyncMock(return_value=None)):
         yield
 
 
