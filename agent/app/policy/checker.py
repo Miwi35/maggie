@@ -41,6 +41,8 @@ _REMOVED = "[données externes retirées]"
 _READ_PREFIXES = ("get_", "list_", "search_", "preview_")
 _NEVER_CHECKED = frozenset({VERDICT_TOOL_NAME}) | MEMORY_TOOL_NAMES
 _OWNER_COMMUNICATION = frozenset({"ask_owner", "send_voice_message"})
+# Same name as app.agents.delegate.DELEGATE_TOOL; not imported: the container imports this module.
+_DELEGATE = "delegate"
 
 SYSTEM_PROMPT = (
     "Tu vérifies qu'une action de Maggie est autorisée mot pour mot par son propriétaire. "
@@ -266,3 +268,39 @@ class CheckedToolRouter:
             logger.warning("Owner instructions unreadable: %s", e)
             instructions = []
         return asked + instructions
+
+
+class DelegationCheckedToolRouter:
+    """In a chat turn, a write the policy allows waits for the checker once a `delegate` has returned (part D).
+
+    A specialist's report comes from reads and pages, not from the owner: what Maggie writes from it must be
+    covered by the owner's own message of the turn (and his planning instructions), else it waits for his card.
+    """
+
+    def __init__(self, router: ToolRouter, client, origin: dict | None = None):
+        self._router = router
+        self._checked = CheckedToolRouter(router, client, origin=origin)
+        self.delegated = False
+
+    @property
+    def decisions(self) -> list[dict]:
+        return self._checked.decisions
+
+    async def get_tool_definitions(self, *args, **kwargs) -> list[dict]:
+        return await self._router.get_tool_definitions(*args, **kwargs)
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict,
+        user_id: str | None = None,
+        source: str = "chat",
+        context_id: str | None = None,
+    ) -> str:
+        passthrough = {"user_id": user_id, "source": source, "context_id": context_id}
+        if name == _DELEGATE:
+            result = await self._router.call_tool(name, arguments, **passthrough)
+            self.delegated = True
+            return result
+        target = self._checked if self.delegated else self._router
+        return await target.call_tool(name, arguments, **passthrough)
