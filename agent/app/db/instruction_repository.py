@@ -74,9 +74,7 @@ class InstructionRepository:
     async def find_for_skill(self, user_id: str, skill: str | None = None) -> list[Instruction]:
         """A user's preferences for a shipped skill (MAG-1082) — of one skill, or of all of them —, oldest first."""
         async with agent_session() as session:
-            query = select(Instruction).where(
-                Instruction.user_id == user_id, Instruction.kind == InstructionKind.SKILL
-            )
+            query = select(Instruction).where(Instruction.user_id == user_id, Instruction.kind == InstructionKind.SKILL)
             if skill is not None:
                 query = query.where(Instruction.skill == skill)
             result = await session.execute(query.order_by(Instruction.created_at.asc()))

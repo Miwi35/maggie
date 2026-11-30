@@ -57,8 +57,8 @@ async def create_skill_endpoint(data: SkillCreate, user_id: str = Depends(get_cu
     """Create a new skill."""
     try:
         entry = await skill_index.create(data.name, data.description, data.tags, data.content, user_id, by_owner=True)
-    except ShippedSkill:
-        raise HTTPException(status_code=409, detail=SHIPPED_SKILL_DETAIL)
+    except ShippedSkill as e:
+        raise HTTPException(status_code=409, detail=SHIPPED_SKILL_DETAIL) from e
     return {"name": entry.name, "description": entry.description, "tags": entry.tags}
 
 
@@ -74,8 +74,8 @@ async def update_skill_endpoint(name: str, data: SkillUpdate, user_id: str = Dep
             user_id=user_id,
             by_owner=True,
         )
-    except ShippedSkill:
-        raise HTTPException(status_code=409, detail=SHIPPED_SKILL_DETAIL)
+    except ShippedSkill as e:
+        raise HTTPException(status_code=409, detail=SHIPPED_SKILL_DETAIL) from e
     if entry is None:
         raise HTTPException(status_code=404, detail="Skill not found")
     return {"name": entry.name, "description": entry.description, "tags": entry.tags}
@@ -86,8 +86,8 @@ async def delete_skill_endpoint(name: str, user_id: str = Depends(get_current_us
     """Delete a skill."""
     try:
         deleted = await skill_index.delete(name, user_id=user_id)
-    except ShippedSkill:
-        raise HTTPException(status_code=409, detail=SHIPPED_SKILL_DETAIL)
+    except ShippedSkill as e:
+        raise HTTPException(status_code=409, detail=SHIPPED_SKILL_DETAIL) from e
     if not deleted:
         raise HTTPException(status_code=404, detail="Skill not found")
     return {"deleted": True}
