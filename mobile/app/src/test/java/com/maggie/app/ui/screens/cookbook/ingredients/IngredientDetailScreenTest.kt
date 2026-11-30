@@ -78,6 +78,17 @@ class IngredientDetailScreenTest {
     }
 
     @Test
+    fun `unknown piece weight reads non renseigné`() {
+        var edited: IngredientDraft? = null
+        val sansPoids = ciqual.copy(pieceWeightGrams = null)
+        show(sansPoids, onEdit = { edited = it(IngredientDraft.from(sansPoids)) })
+
+        compose.onNodeWithText("Non renseigné").assertIsDisplayed()
+        compose.onNodeWithTag(UiTags.INGREDIENT_SHEET_PIECE_PLUS).performClick()
+        assertEquals(100f, edited?.pieceWeightGrams)
+    }
+
+    @Test
     fun `no piece weight for another unit`() {
         show(bare)
 

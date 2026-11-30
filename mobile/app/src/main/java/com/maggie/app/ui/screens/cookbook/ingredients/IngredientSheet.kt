@@ -56,9 +56,9 @@ private fun Float?.asText(): String = this?.let { formatQuantity(it) }.orEmpty()
 /** « 1,2 » and « 1.2 » both: the French keyboard types a comma. Null when blank or not a number. */
 fun parseDecimal(text: String): Float? = text.trim().replace(',', '.').toFloatOrNull()
 
-/** One more or one less step of ten grams for a piece, never under ten; an unknown weight starts from 100 g. */
+/** One more or one less step of ten grams for a piece, never under ten; an unknown weight lands on 100 g at the first step, either way. */
 fun pieceStep(grams: Float?, delta: Int): Float =
-    ((grams ?: DEFAULT_PIECE_GRAMS) + delta * PIECE_STEP_GRAMS).coerceAtLeast(PIECE_STEP_GRAMS)
+    if (grams == null) DEFAULT_PIECE_GRAMS else (grams + delta * PIECE_STEP_GRAMS).coerceAtLeast(PIECE_STEP_GRAMS)
 
 private inline fun <reified T : Any> encode(value: T?): JsonElement =
     if (value == null) JsonNull else Json.encodeToJsonElement(value)
