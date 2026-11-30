@@ -1,0 +1,10 @@
+# The checker (MAG-1074): « Prépare ma semaine de sport » covers the sessions the coach proposed.
+name: checker-coach-week
+description: Authorize manage_workouts for the planned week, quoting the owner's request.
+
+match:
+  system_contains: "tu vérifies qu'une action"
+  user_contains: ["manage_workouts", "prépare ma semaine de sport"]
+
+turns:
+  - text: '{"authorized": true, "quote": "prépare ma semaine de sport"}'

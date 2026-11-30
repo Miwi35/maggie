@@ -709,6 +709,7 @@ web:
       - api/fixtures/e2e/71-workout-makeup.yaml
       - agent/fixtures/fake-llm/89-coach-week-chat.yaml
       - agent/fixtures/fake-llm/89-coach-run-calibration.yaml
+      - agent/fixtures/fake-llm/07k-checker-coach-week.yaml
   e2e/web/tests/health-sync.spec.ts:
     areas: [health]
   e2e/web/tests/health-suivi.spec.ts:
@@ -791,6 +792,8 @@ web:
     paths:
       - 'agent/fixtures/fake-llm/90-advisor-loan-early.yaml'
       - 'agent/fixtures/fake-llm/91-advisor-delegate.yaml'
+      - 'agent/fixtures/fake-llm/07i-checker-advisor-draft-refused.yaml'
+      - 'agent/fixtures/fake-llm/07j-checker-advisor-draft.yaml'
       - agent/data/agents/advisor.md
   e2e/web/tests/finance-timeline.spec.ts:
     areas: [finance]

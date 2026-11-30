@@ -1,0 +1,10 @@
+# The checker (MAG-1074): « Et si je remboursais le prêt auto plus tôt ? » covers the advisor's draft scenario.
+name: checker-advisor-draft
+description: Authorize manage_scenarios for the advisor's draft, quoting the owner's question.
+
+match:
+  system_contains: "tu vérifies qu'une action"
+  user_contains: ["manage_scenarios", "remboursais le prêt auto"]
+
+turns:
+  - text: '{"authorized": true, "quote": "et si je remboursais le prêt auto plus tôt"}'
