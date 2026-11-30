@@ -96,16 +96,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Could not start the skills folder: {e}")
 
-    # The skills shipped with Maggie (MAG-709): written once into the folder, never over the owner's copy.
+    # The skills shipped with Maggie are read from their deployed files (MAG-1082): the copies left in the folder
+    # or the table go, an edited one becomes the owner's preference for that skill.
     try:
-        seeded = await skill_index.seed_builtin()
-        if seeded:
-            logger.info(f"Seeded the shipped skills: {', '.join(seeded)}")
+        migrated = await skill_index.migrate_shipped_copies()
+        if migrated:
+            logger.info(f"Removed the copies of the shipped skills: {', '.join(migrated)}")
         retired = await skill_index.retire_builtin()
         if retired:
             logger.info(f"Retired the shipped skills no longer provided: {', '.join(retired)}")
     except Exception as e:
-        logger.warning(f"Could not seed the shipped skills: {e}")
+        logger.warning(f"Could not migrate the shipped skills: {e}")
 
     try:
         await skill_index.rebuild()

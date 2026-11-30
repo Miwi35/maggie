@@ -192,7 +192,7 @@
     },
     {
       "name": "add_instruction",
-      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Two kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
+      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Three kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. 'skill': a preference of the owner about a skill shipped with Maggie (list_skills: shipped), added below its text when it is loaded; the shipped text itself never changes. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -204,9 +204,14 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
-            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length"
+            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length, 'skill' for a preference about a shipped skill"
+          },
+          "skill": {
+            "type": "string",
+            "description": "Name of a skill shipped with Maggie, for kind 'skill'"
           }
         },
         "required": [
@@ -225,7 +230,8 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
             "description": "Only directives of this kind; omit for all of them"
           }
@@ -795,7 +801,7 @@
     },
     {
       "name": "add_instruction",
-      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Two kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
+      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Three kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. 'skill': a preference of the owner about a skill shipped with Maggie (list_skills: shipped), added below its text when it is loaded; the shipped text itself never changes. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -807,9 +813,14 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
-            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length"
+            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length, 'skill' for a preference about a shipped skill"
+          },
+          "skill": {
+            "type": "string",
+            "description": "Name of a skill shipped with Maggie, for kind 'skill'"
           }
         },
         "required": [
@@ -828,7 +839,8 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
             "description": "Only directives of this kind; omit for all of them"
           }
@@ -1416,7 +1428,7 @@
     },
     {
       "name": "add_instruction",
-      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Two kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
+      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Three kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. 'skill': a preference of the owner about a skill shipped with Maggie (list_skills: shipped), added below its text when it is loaded; the shipped text itself never changes. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1428,9 +1440,14 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
-            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length"
+            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length, 'skill' for a preference about a shipped skill"
+          },
+          "skill": {
+            "type": "string",
+            "description": "Name of a skill shipped with Maggie, for kind 'skill'"
           }
         },
         "required": [
@@ -1449,7 +1466,8 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
             "description": "Only directives of this kind; omit for all of them"
           }
@@ -2043,7 +2061,7 @@
     },
     {
       "name": "add_instruction",
-      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Two kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
+      "description": "Store a standing directive: a rule from the owner that lasts beyond this reply. Three kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition — the agenda, certain days —, hours not to disturb him) is read by her daily planning, which schedules the runs; 'behavior' (tone, register, length) is injected into every reply. 'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no condition is one series, schedule_proaction with rrule, not a directive; something the owner does that comes back is a task (create_task with rrule), not a directive. A way to carry out a kind of request is a skill (create_skill), a fact about him or the people around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. 'skill': a preference of the owner about a skill shipped with Maggie (list_skills: shipped), added below its text when it is loaded; the shipped text itself never changes. A request for this reply only needs no directive. Before: list_instructions; a directive that says the same is not added twice.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2055,9 +2073,14 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
-            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length"
+            "description": "'planning' for a scheduling/notification rule, 'behavior' for a preference about tone, style or length, 'skill' for a preference about a shipped skill"
+          },
+          "skill": {
+            "type": "string",
+            "description": "Name of a skill shipped with Maggie, for kind 'skill'"
           }
         },
         "required": [
@@ -2076,7 +2099,8 @@
             "type": "string",
             "enum": [
               "planning",
-              "behavior"
+              "behavior",
+              "skill"
             ],
             "description": "Only directives of this kind; omit for all of them"
           }

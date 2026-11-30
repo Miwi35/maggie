@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 PROVENANCE = "bilan-soir"
 CONSIGNE_KINDS = ["reminder", "task", "instruction"]
+# A preference for a shipped skill (MAG-1082) is not a consigne of the evening review.
+INSTRUCTION_KINDS = [InstructionKind.PLANNING.value, InstructionKind.BEHAVIOR.value]
 
 BILAN_CONSIGNE_TOOL = {
     "name": "add_bilan_consigne",
@@ -45,7 +47,7 @@ BILAN_CONSIGNE_TOOL = {
             "due_date": {"type": "string", "description": "task only: tomorrow, YYYY-MM-DD"},
             "instruction_kind": {
                 "type": "string",
-                "enum": [kind.value for kind in InstructionKind],
+                "enum": INSTRUCTION_KINDS,
                 "description": "instruction only: 'planning' (default) for a date rule, 'behavior' for tone",
             },
         },
@@ -94,10 +96,9 @@ async def _create(arguments: dict, user_id: str, kind: str, text: str) -> tuple[
         target = (created.get("task") or {}).get("id")
     else:
         raw_kind = str(arguments.get("instruction_kind") or "planning").strip().lower()
-        try:
-            instruction_kind = InstructionKind(raw_kind)
-        except ValueError:
-            return None, f"'instruction_kind' must be one of {[k.value for k in InstructionKind]}"
+        if raw_kind not in INSTRUCTION_KINDS:
+            return None, f"'instruction_kind' must be one of {INSTRUCTION_KINDS}"
+        instruction_kind = InstructionKind(raw_kind)
         stored = await instruction_service.store(
             user_id, f"{text} ({PROVENANCE})", kind=instruction_kind, author=AUTHOR_MAGGIE
         )

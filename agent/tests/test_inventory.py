@@ -42,7 +42,7 @@ class FakeIndex:
     def list_all(self):
         return list(self.entries)
 
-    async def get(self, name):
+    async def get(self, name, user_id=None):
         return "stored body" if name == "stored" else None
 
 

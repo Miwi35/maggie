@@ -364,14 +364,16 @@ class TestTheReport:
         assert "**courses**, step 1 — tools not called: add_grocery_item (called: none)" in markdown
 
 
-class TestResetPutsTheShippedSkillsBack:
+class TestResetKeepsTheShippedSkills:
     @pytest.mark.asyncio
-    async def test_reset_puts_the_shipped_skills_back_in_the_index(self, agent_db):
+    async def test_a_reset_leaves_the_shipped_skills_in_the_index(self, agent_db):
+        """The shipped skills are read from their files (MAG-1082): an emptied table does not lose them."""
         from contextlib import asynccontextmanager
         from unittest.mock import patch
 
         from app.db.skill_repository import skill_repo
         from app.skills.index import SkillIndex
+        from app.skills.shipped import SHIPPED_SKILLS_DIR
 
         await skill_repo.upsert("recette", "d", [], "body")
 
@@ -390,6 +392,7 @@ class TestResetPutsTheShippedSkillsBack:
         with patch("evals.runner.agent_engine", engine):
             await stack.reset_agent_state()
 
-        index = SkillIndex()
+        index = SkillIndex(shipped_dir=SHIPPED_SKILLS_DIR)
         await index.rebuild()
+        assert await skill_repo.list_all() == []
         assert {"recette", "digest", "trajets"} <= {entry.name for entry in index.entries}

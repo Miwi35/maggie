@@ -9,6 +9,7 @@ from tests.prompt_helpers import system_prompt_with
 from app.db.skill_model import Skill
 from app.llm.gateway import LLMGateway
 from app.skills.index import RETIRED_BUILTIN_BODIES, SUPERSEDED_BUILTIN_BODIES, SkillEntry, SkillIndex
+from app.skills.shipped import SHIPPED_SKILLS_DIR
 from app.memory.agent_memory import MemoryBlocks
 
 
@@ -215,14 +216,29 @@ class TestLegacyImport:
         assert await _index().import_legacy_files(tmp_path / "absent") == 0
 
 
+async def _shipped_index() -> SkillIndex:
+    index = SkillIndex(shipped_dir=SHIPPED_SKILLS_DIR)
+    index._publisher.publish = AsyncMock()
+    await index.rebuild()
+    return index
+
+
 class TestShippedSkills:
-    """The digest skill ships with Maggie (MAG-709): written once into the folder, then the owner's."""
+    """The skills shipped with Maggie (MAG-709), read from their deployed files (MAG-1082)."""
 
-    async def test_the_digest_skill_is_seeded_with_its_order_and_its_screen(self, agent_db):
-        index = _index()
+    async def test_the_shipped_skills_are_in_the_index(self, agent_db):
+        index = await _shipped_index()
 
-        assert await index.seed_builtin() == ["bilan-soir", "digest", "recette", "releves-bancaires", "trajets"]
-        await index.rebuild()
+        assert sorted(e.name for e in index.entries if e.shipped) == [
+            "bilan-soir",
+            "digest",
+            "recette",
+            "releves-bancaires",
+            "trajets",
+        ]
+
+    async def test_the_digest_skill_has_its_order_and_its_screen(self, agent_db):
+        index = await _shipped_index()
 
         digest = await index.get("digest") or ""
         for tool in ("get_weather", "get_events", "get_tasks", "manage_meals", "get_grocery_list"):
@@ -234,12 +250,9 @@ class TestShippedSkills:
         assert "jamais récitée" in digest
         order = ["**Météo**", "**Déroulé chronologique**", "**Tâches du jour sans heure**", "**Décision éventuelle**"]
         assert [digest.index(part) for part in order] == sorted(digest.index(part) for part in order)
-        assert index.store.load("digest") is not None
 
-    async def test_the_recipe_skill_is_seeded(self, agent_db):
-        index = _index()
-        await index.seed_builtin()
-        await index.rebuild()
+    async def test_the_recipe_skill(self, agent_db):
+        index = await _shipped_index()
 
         skill = await index.get("recette") or ""
         assert skill.index("avant tout create_recipe") < skill.index("Je la crée ?")
@@ -247,9 +260,7 @@ class TestShippedSkills:
         assert not any(tag.startswith("moment:") for tag in entry.tags)
 
     async def test_the_bank_statement_skill_reads_first_and_imports_only_what_is_chosen(self, agent_db):
-        index = _index()
-        await index.seed_builtin()
-        await index.rebuild()
+        index = await _shipped_index()
 
         skill = await index.get("releves-bancaires") or ""
         assert skill.index("read_bank_statement") < skill.index("import_bank_transactions")
@@ -257,21 +268,16 @@ class TestShippedSkills:
         assert "uniquement les `ref` choisis" in skill
         assert "Jamais une période entière" in skill
 
-    async def test_the_trips_skill_is_seeded(self, agent_db):
-        index = _index()
-
-        assert "trajets" in await index.seed_builtin()
-        await index.rebuild()
+    async def test_the_trips_skill(self, agent_db):
+        index = await _shipped_index()
 
         trips = await index.get("trajets") or ""
         assert "moment:planification" in trips
         assert "`estimate_trip`" in trips
-        assert index.store.load("trajets") is not None
+        assert "## En conversation" in trips
 
     async def test_the_bilan_soir_skill_names_its_five_steps_in_order_and_its_tools(self, agent_db):
-        index = _index()
-        await index.seed_builtin()
-        await index.rebuild()
+        index = await _shipped_index()
 
         bilan = await index.get("bilan-soir") or ""
         steps = ["`journee`", "`finance`", "`sante`", "`consignes`", "`demain`"]
@@ -289,30 +295,11 @@ class TestShippedSkills:
             "jamais un article de la liste de courses",
         ):
             assert literal in bilan
-
-    async def test_the_owners_copy_is_never_overwritten(self, agent_db):
-        index = _index()
-        await index.create("digest", "le mien", [], "Mon digest à moi", user_id="u")
-
-        assert await index.seed_builtin() == ["bilan-soir", "recette", "releves-bancaires", "trajets"]
-
-        assert "Mon digest à moi" in (await index.get("digest") or "")
+        assert "Paris" not in bilan
 
 
 class TestSupersededShippedSkills:
-    """A stored copy that still equals an earlier shipped text takes the new one (MAG-753)."""
-
-    async def test_an_untouched_earlier_shipped_copy_is_replaced(self, agent_db):
-        index = _index()
-        old_body = "Ancien texte livré"
-        await index.create("bilan-soir", "ancien", [], old_body, user_id="u")
-        digest = hashlib.sha256(old_body.encode()).hexdigest()
-
-        with patch.dict(SUPERSEDED_BUILTIN_BODIES, {"bilan-soir": frozenset({digest})}):
-            assert "bilan-soir" in await index.seed_builtin()
-        await index.rebuild()
-
-        assert "add_bilan_consigne" in (await index.get("bilan-soir") or "")
+    """The bodies shipped before MAG-1082, kept for the migration of the copies (MAG-753)."""
 
     @pytest.mark.parametrize(
         "deployed",
@@ -324,18 +311,6 @@ class TestSupersededShippedSkills:
     )
     def test_the_versions_deployed_by_mag_753_are_listed(self, deployed):
         assert deployed in SUPERSEDED_BUILTIN_BODIES["bilan-soir"]
-
-    async def test_an_untouched_trips_copy_from_before_mag_856_is_replaced(self, agent_db):
-        index = _index()
-        old = "Pour chaque événement du jour qui a un lieu et qui n'a pas encore de trajet."
-        await index.create("trajets", "ancien", [], old, user_id="u")
-        digest = hashlib.sha256(old.encode()).hexdigest()
-
-        with patch.dict(SUPERSEDED_BUILTIN_BODIES, {"trajets": SUPERSEDED_BUILTIN_BODIES["trajets"] | {digest}}):
-            assert "trajets" in await index.seed_builtin()
-        await index.rebuild()
-
-        assert "## En conversation" in (await index.get("trajets") or "")
 
     def test_the_trips_body_deployed_before_mag_856_is_listed(self):
         assert "d83361f03e16dc8fa26a4f3fc82da33276c65d0ae55d3c28478a48be1d6ec157" in SUPERSEDED_BUILTIN_BODIES["trajets"]
@@ -355,36 +330,6 @@ class TestSupersededShippedSkills:
 
     def test_the_digest_shipped_before_mag_843_is_listed(self):
         assert "46d2535a0652939b4c7e798e97559660cb15e84a1a08e64a65293125b5bf65d5" in SUPERSEDED_BUILTIN_BODIES["digest"]
-
-    async def test_an_untouched_previous_digest_is_replaced_by_the_shipped_one(self, agent_db):
-        index = _index()
-        await index.create("digest", "ancien", [], "Ancien digest", user_id="u")
-        digest = hashlib.sha256(b"Ancien digest").hexdigest()
-
-        with patch.dict(SUPERSEDED_BUILTIN_BODIES, {"digest": frozenset({digest})}):
-            assert "digest" in await index.seed_builtin()
-        await index.rebuild()
-
-        assert "Contexte du jour" in (await index.get("digest") or "")
-
-    async def test_an_untouched_previous_bilan_soir_is_replaced(self, agent_db):
-        index = _index()
-        await index.create("bilan-soir", "ancien", [], "Ancien bilan", user_id="u")
-        digest = hashlib.sha256(b"Ancien bilan").hexdigest()
-
-        with patch.dict(SUPERSEDED_BUILTIN_BODIES, {"bilan-soir": frozenset({digest})}):
-            assert "bilan-soir" in await index.seed_builtin()
-        await index.rebuild()
-
-        assert "Paris" not in (await index.get("bilan-soir") or "")
-
-    async def test_an_edited_copy_is_kept(self, agent_db):
-        index = _index()
-        await index.create("bilan-soir", "le mien", [], "Mon bilan édité", user_id="u")
-
-        await index.seed_builtin()
-
-        assert "Mon bilan édité" in (await index.get("bilan-soir") or "")
 
 
 class TestSystemPromptSkills:

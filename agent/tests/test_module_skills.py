@@ -7,7 +7,7 @@ import pytest
 
 from app.instruction_tools import INSTRUCTION_TOOLS
 from app.personality.engine import PersonalityEngine
-from app.skills.index import BUILTIN_SKILLS_DIR
+from app.skills.shipped import SHIPPED_SKILLS_DIR
 from app.skills.tools import SKILL_TOOLS
 
 RETIRED_SKILLS = ["agenda", "courses", "periodes", "sport", "taches", "trajectoire"]
@@ -50,7 +50,7 @@ async def test_the_base_gives_the_generic_tool_method(base):
 
 def test_no_module_skill_is_shipped():
     for name in RETIRED_SKILLS:
-        assert not (BUILTIN_SKILLS_DIR / f"{name}.md").exists(), name
+        assert not (SHIPPED_SKILLS_DIR / f"{name}.md").exists(), name
 
 
 def test_get_skill_says_to_load_a_covering_skill_first():

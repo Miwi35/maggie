@@ -36,7 +36,7 @@ class PromptSources(Protocol):
 
     async def skills_index(self) -> str: ...
 
-    def moment_skills(self, moment: str) -> str: ...
+    async def moment_skills(self, moment: str, user_id: str) -> str: ...
 
     async def timezone(self, user_id: str): ...
 
@@ -103,7 +103,7 @@ class SystemPrompt:
         async def base_and_skills() -> tuple[str, str]:
             base = await sources.base(user_id, capabilities)
             index = await sources.skills_index()
-            return base + index, sources.moment_skills(moment) if moment else ""
+            return base + index, await sources.moment_skills(moment, user_id) if moment else ""
 
         async def work_hours() -> str:
             return await sources.work_hours(user_id, datetime.now(tz))

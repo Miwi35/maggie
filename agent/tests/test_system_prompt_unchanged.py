@@ -142,7 +142,7 @@ def frozen():
         patch.object(mcp_client, "call_tool", AsyncMock(side_effect=_mcp)),
         patch.object(skill_index, "refresh", AsyncMock()),
         patch.object(skill_index, "get_skills_index", MagicMock(return_value="\n\nINDEX DES COMPÉTENCES")),
-        patch.object(skill_index, "skills_for_moment", MagicMock(side_effect=lambda moment: f"COMPÉTENCES {moment}")),
+        patch.object(skill_index, "skills_for_moment", MagicMock(side_effect=lambda moment, preferences=None: f"COMPÉTENCES {moment}")),
         patch.object(AgentMemory, "blocks", AsyncMock(return_value=memory)),
         patch.object(AgentMemory, "catch_up_soon", MagicMock()),
         patch("app.llm.gateway.route_message", AsyncMock(return_value={"id": "ctx-1", "label": "Courses", "action": "matched"})),

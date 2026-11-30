@@ -3,24 +3,24 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.db.rule_version_model import AUTHOR_MAGGIE, AUTHOR_OWNER, AUTHOR_SHIPPED, RULE_SKILL
+from app.db.instruction_model import InstructionKind
+from app.db.instruction_repository import instruction_repo
+from app.db.rule_version_model import AUTHOR_MAGGIE, AUTHOR_OWNER, RULE_SKILL
 from app.db.rule_version_repository import rule_version_repo
 from app.db.skill_model import Skill
 from app.db.skill_repository import SkillRepository, skill_repo
 from app.mercure import topics
 from app.mercure.publisher import MercurePublisher
 from app.skills.document import SkillEntry, parse_markdown, render_markdown
+from app.skills.shipped import SHIPPED_SKILLS_DIR, ShippedSkill, load_shipped, with_preferences
 from app.skills.store import SkillFiles, skill_files
 
 logger = logging.getLogger(__name__)
 
 LEGACY_SKILLS_DIR = Path("/app/data/skills")
-# The skills shipped with Maggie (MAG-709, the digest): written into the skills folder when it has none of
-# that name, then they are the owner's like any other — his edits are never overwritten.
-BUILTIN_SKILLS_DIR = Path(__file__).parent
-# SHA-256 of the body of every earlier shipped version of a skill. A stored copy that still matches one of them
-# was never edited by the owner, so the seed replaces it with the current shipped text (MAG-753). When you
-# change a shipped skill, add the hash of the version you replace.
+# SHA-256 of the body of every earlier shipped version of a skill, from when shipped skills were copied into the
+# folder (MAG-753). Migration only, never extended (MAG-1082): a stored copy that still matches one of them was
+# never edited by the owner, so `migrate_shipped_copies` deletes it.
 SUPERSEDED_BUILTIN_BODIES: dict[str, frozenset[str]] = {
     "trajets": frozenset({"d83361f03e16dc8fa26a4f3fc82da33276c65d0ae55d3c28478a48be1d6ec157"}),
     "bilan-soir": frozenset(
@@ -108,12 +108,31 @@ class SkillIndex:
     repo: SkillRepository = field(default_factory=lambda: skill_repo)
     store: SkillFiles = field(default_factory=lambda: skill_files)
     entries: list[SkillEntry] = field(default_factory=list)
+    # Where the shipped skills are deployed (MAG-1082); None: no shipped skill.
+    shipped_dir: Path | None = None
+    shipped: dict[str, SkillEntry] = field(default_factory=dict)
     _publisher: MercurePublisher = field(default_factory=MercurePublisher)
 
     async def rebuild(self) -> None:
-        """Reload the index from the table. Errors propagate: an unreadable store must not look like no skills."""
+        """Reload the index from the table and the shipped files. Errors propagate: an unreadable store must not
+        look like no skills."""
+        # The deployed files first: a table that cannot be read must not let a shipped skill be written.
+        self.shipped = load_shipped(self.shipped_dir) if self.shipped_dir else {}
         skills = await self.repo.list_all()
-        self.entries = [_entry(s) for s in skills]
+        entries = []
+        for skill in skills:
+            if skill.name in self.shipped:
+                logger.warning(f"Skill {skill.name} of the table is a shipped one: the deployed text is used")
+                continue
+            entries.append(_entry(skill))
+        self.entries = entries + list(self.shipped.values())
+
+    def is_shipped(self, name: str) -> bool:
+        return name in self.shipped
+
+    def _refuse_shipped(self, name: str) -> None:
+        if self.is_shipped(name):
+            raise ShippedSkill(name)
 
     async def refresh(self) -> None:
         """Reload before building a prompt: start a catch-up with the skill files (never waited for: the
@@ -161,36 +180,56 @@ class SkillIndex:
                 logger.warning(f"Failed to retire the shipped skill {name}: {e}")
         return retired
 
-    async def seed_builtin(self, directory: Path = BUILTIN_SKILLS_DIR) -> list[str]:
-        """Write the shipped skills that are missing into the skills folder and the table; the names written.
+    async def migrate_shipped_copies(self) -> list[str]:
+        """Delete the copies of the shipped skills left in the table or the folder; the names migrated (MAG-1082).
 
-        A skill of the same name already there is left as it is, unless it is still an earlier shipped text
-        (`SUPERSEDED_BUILTIN_BODIES`): untouched by the owner, it takes the new text. An edited copy is never
-        overwritten. One
-        the owner deleted comes back at the next start: to stop the digest, its directive is what goes.
+        A copy that is the deployed text or an earlier one (`SUPERSEDED_BUILTIN_BODIES`) is deleted. One the owner
+        edited becomes a preference of that skill, by the owner, for every user who is not a technical account,
+        then is deleted: nothing he wrote is lost. With no such user it stays, to be tried again at the next start.
         """
-        seeded: list[str] = []
-        for path in sorted(directory.glob("*.md")):
+        from app.domain.instructions.service import instruction_service
+        from app.domain.user.timezone import is_technical_account
+
+        migrated: list[str] = []
+        for name, entry in (load_shipped(self.shipped_dir) if self.shipped_dir else {}).items():
             try:
-                parsed = parse_markdown(path)
-                if parsed is None:
-                    continue
-                entry, body = parsed
-                existing = await self.repo.get(entry.name)
-                if existing is not None and not _is_superseded(entry.name, existing.content):
-                    continue
-                await self.store.save(entry.name, entry.description, entry.tags, body.strip())
-                await self.repo.upsert(entry.name, entry.description, entry.tags, body.strip(), author=AUTHOR_SHIPPED)
-                seeded.append(entry.name)
+                copy = self.store.load(name)
+                body = copy[1] if copy is not None else None
+                if body is None:
+                    stored = await self.repo.get(name)
+                    if stored is None:
+                        continue
+                    body = stored.content or ""
+                body = body.strip()
+                if body and body != entry.content and not _is_superseded(name, body):
+                    owners = [u for u in await instruction_repo.find_user_ids() if not await is_technical_account(u)]
+                    if not owners:
+                        logger.warning(f"Edited copy of the shipped skill {name} kept: no owner to give it to yet")
+                        continue
+                    for user_id in owners:
+                        if body in [p.content for p in await instruction_repo.find_for_skill(user_id, name)]:
+                            continue
+                        await instruction_service.store(
+                            user_id, body, kind=InstructionKind.SKILL, skill=name, author=AUTHOR_OWNER
+                        )
+                    logger.info(f"Edited copy of the shipped skill {name} kept as a preference of the owner")
+                await self._delete(name)
+                migrated.append(name)
             except Exception as e:
-                logger.warning(f"Failed to seed the shipped skill {path.name}: {e}")
-        return seeded
+                logger.warning(f"Failed to migrate the copy of the shipped skill {name}: {e}")
+        return migrated
 
     async def get_skill(self, name: str) -> Skill | None:
         return await self.repo.get(name)
 
-    async def get(self, name: str) -> str | None:
-        """Full skill as Markdown (frontmatter + body), or None if unknown."""
+    async def get(self, name: str, user_id: str | None = None) -> str | None:
+        """Full skill as Markdown (frontmatter + body), or None if unknown. A shipped one is its deployed text,
+        then the user's preferences for it."""
+        shipped = self.shipped.get(name)
+        if shipped is not None:
+            preferences = await shipped_preferences(user_id) if user_id else {}
+            body = with_preferences(shipped.content, preferences.get(name, []))
+            return render_markdown(shipped.name, shipped.description, shipped.tags, body)
         skill = await self.repo.get(name)
         if skill is None:
             return None
@@ -226,7 +265,9 @@ class SkillIndex:
     ) -> SkillEntry:
         """Write a skill's file (replacing one of the same name), update the table and the index, publish to Mercure.
 
-        `by_owner` (the admin) locks the skill; without it, a locked skill of that name raises `SkillLocked`."""
+        `by_owner` (the admin) locks the skill; without it, a locked skill of that name raises `SkillLocked`.
+        A shipped skill raises `ShippedSkill`."""
+        self._refuse_shipped(name)
         if not by_owner and self._locked(name):
             raise SkillLocked(name)
         content = content.strip()
@@ -254,6 +295,7 @@ class SkillIndex:
         note: str | None = None,
     ) -> SkillEntry | None:
         """`author` names who the version is by (the evening review); without it, the owner or Maggie."""
+        self._refuse_shipped(name)
         current = self.store.load(name)
         if current is None:
             stored = await self.repo.get(name)
@@ -295,6 +337,7 @@ class SkillIndex:
         note: str | None = None,
     ) -> SkillEntry | None:
         """Replace the one occurrence of `old_text` in the skill's text; the rest stays as it is."""
+        self._refuse_shipped(name)
         current = self.store.load(name)
         if current is None:
             stored = await self.repo.get(name)
@@ -321,6 +364,7 @@ class SkillIndex:
 
         The lock stays as it is: a revert neither locks a skill nor unlocks it. Raises `UnknownVersion` (no such
         skill or version) or `AlreadyActive` (the skill already says it)."""
+        self._refuse_shipped(name)
         stored = await self.repo.get(name)
         target = await rule_version_repo.get_version(RULE_SKILL, name, version)
         if stored is None or target is None:
@@ -344,6 +388,10 @@ class SkillIndex:
         return entry
 
     async def delete(self, name: str, user_id: str = "default") -> bool:
+        self._refuse_shipped(name)
+        return await self._delete(name, user_id)
+
+    async def _delete(self, name: str, user_id: str = "default") -> bool:
         # The row first: a pass that pushed the file's deletion must not find the row and take it for a table to move.
         had_row = await self.repo.delete(name)
         removed = await self.store.remove(name)
@@ -362,8 +410,9 @@ class SkillIndex:
             lines.append(f"- {entry.name}: {entry.description}")
         return "\n".join(lines)
 
-    def skills_for_moment(self, moment: str) -> str:
-        """The full content of the skills tagged `moment:<moment>`, sorted by name, as a prompt section.
+    def skills_for_moment(self, moment: str, preferences: dict[str, list[str]] | None = None) -> str:
+        """The full content of the skills tagged `moment:<moment>`, sorted by name, as a prompt section; a shipped
+        one with the user's `preferences` for it below its text.
 
         Read from the entries `refresh()` just loaded. A skill that would take the section past
         MOMENT_SKILLS_MAX_CHARS is left out: it is still in the index, to be loaded with get_skill.
@@ -376,7 +425,10 @@ class SkillIndex:
         for entry in sorted(self.entries, key=lambda e: e.name):
             if tag not in entry.tags:
                 continue
-            section = f"\n\n## {entry.name}\n{entry.content.strip()}"
+            body = entry.content.strip()
+            if entry.shipped:
+                body = with_preferences(body, (preferences or {}).get(entry.name, []))
+            section = f"\n\n## {entry.name}\n{body}"
             if size + len(section) > MOMENT_SKILLS_MAX_CHARS:
                 logger.warning(f"Skill {entry.name} left out of the {moment} prompt: over the size cap")
                 continue
@@ -401,7 +453,22 @@ def _author(by_owner: bool) -> str:
     return AUTHOR_OWNER if by_owner else AUTHOR_MAGGIE
 
 
-skill_index = SkillIndex()
+async def shipped_preferences(user_id: str) -> dict[str, list[str]]:
+    """The user's preferences for the shipped skills (MAG-1082): name -> their texts, oldest first. Never raises: a
+    database hiccup costs the preferences, not the skill."""
+    try:
+        found = await instruction_repo.find_for_skill(user_id)
+    except Exception as e:
+        logger.warning(f"Could not read the preferences of the shipped skills: {e}")
+        return {}
+    preferences: dict[str, list[str]] = {}
+    for instruction in found:
+        if instruction.skill:
+            preferences.setdefault(instruction.skill, []).append(instruction.content)
+    return preferences
+
+
+skill_index = SkillIndex(shipped_dir=SHIPPED_SKILLS_DIR)
 
 
 def _is_superseded(name: str, content: str) -> bool:

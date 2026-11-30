@@ -47,6 +47,8 @@ class ContextRepository:
             await conn.execute(
                 text("ALTER TABLE instruction ADD COLUMN IF NOT EXISTS kind VARCHAR(20) NOT NULL DEFAULT 'planning'")
             )
+            # MAG-1082 — the shipped skill a `skill` directive is about.
+            await conn.execute(text("ALTER TABLE instruction ADD COLUMN IF NOT EXISTS skill VARCHAR(200)"))
             # MAG-731 — the model a journaled run spoke to.
             await conn.execute(text("ALTER TABLE agent_journal_run ADD COLUMN IF NOT EXISTS model VARCHAR(64)"))
             # MAG-995 — a chat turn's message, and the release every run ran on.

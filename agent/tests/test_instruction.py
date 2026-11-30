@@ -94,7 +94,7 @@ class TestInstructionTools:
 
         assert "inst123" in result
         mock_repo.store.assert_awaited_once_with(
-            "test-user", "Morning summary at 9", kind=InstructionKind.PLANNING, author=AUTHOR_MAGGIE
+            "test-user", "Morning summary at 9", kind=InstructionKind.PLANNING, skill=None, author=AUTHOR_MAGGIE
         )
 
     @patch("app.instruction_tools.instruction_service")
@@ -112,7 +112,7 @@ class TestInstructionTools:
         )
 
         mock_repo.store.assert_awaited_once_with(
-            "test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR, author=AUTHOR_MAGGIE
+            "test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR, skill=None, author=AUTHOR_MAGGIE
         )
 
     @patch("app.instruction_tools.instruction_service")
@@ -130,7 +130,7 @@ class TestInstructionTools:
         )
 
         mock_repo.store.assert_awaited_once_with(
-            "test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR, author=AUTHOR_MAGGIE
+            "test-user", "Tutoie-moi", kind=InstructionKind.BEHAVIOR, skill=None, author=AUTHOR_MAGGIE
         )
 
     @patch("app.instruction_tools.instruction_service")
@@ -223,6 +223,53 @@ class TestInstructionTools:
 
         assert "deleted" in result
         mock_repo.delete.assert_awaited_once_with("test-user", "inst123")
+
+
+class TestSkillPreferences:
+    """A preference of the owner about a shipped skill is a versioned directive of kind 'skill' (MAG-1082)."""
+
+    @staticmethod
+    def _shipped():
+        from app.skills.document import SkillEntry
+
+        digest = SkillEntry("digest", "Le digest", [], "Météo, puis l'agenda.", shipped=True)
+        return patch("app.instruction_tools.skill_index.entries", [digest, SkillEntry("rappel", "Un rappel", [])])
+
+    async def test_add_instruction_kind_skill_stores_a_versioned_preference(self, agent_db):
+        import json
+
+        from app.db.rule_version_model import RULE_INSTRUCTION
+        from app.db.rule_version_repository import rule_version_repo
+        from app.instruction_tools import handle_add_instruction
+
+        with self._shipped():
+            result = json.loads(
+                await handle_add_instruction(
+                    {"content": "Pas de météo le week-end", "kind": "skill", "skill": "digest"}, "user-1"
+                )
+            )
+
+        assert (result["kind"], result["skill"], result["version"]) == ("skill", "digest", 1)
+        [stored] = await instruction_repo.find_for_skill("user-1", "digest")
+        assert (stored.kind, stored.content) == (InstructionKind.SKILL, "Pas de météo le week-end")
+        [version] = await rule_version_repo.list_versions(RULE_INSTRUCTION, stored.id)
+        assert (version.author, version.snapshot["skill"]) == ("maggie", "digest")
+
+    async def test_add_instruction_kind_skill_needs_a_shipped_skill_name(self, agent_db):
+        import json
+
+        from app.instruction_tools import handle_add_instruction
+
+        with self._shipped():
+            missing = json.loads(await handle_add_instruction({"content": "x", "kind": "skill"}, "user-1"))
+            learnt = json.loads(
+                await handle_add_instruction({"content": "x", "kind": "skill", "skill": "rappel"}, "user-1")
+            )
+
+        for result in (missing, learnt):
+            assert "error" in result
+            assert "['digest']" in result["error"]
+        assert await instruction_repo.find_by_user("user-1") == []
 
 
 class TestInstructionRoutes:

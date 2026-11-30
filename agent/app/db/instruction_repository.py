@@ -9,9 +9,12 @@ from app.db.rule_version_model import AUTHOR_OWNER, RULE_INSTRUCTION
 from app.db.rule_version_repository import rule_version_repo
 
 
-def instruction_snapshot(content: str, kind: InstructionKind | str) -> dict:
-    """What a version of an instruction keeps (MAG-1080)."""
-    return {"content": content, "kind": InstructionKind(kind).value}
+def instruction_snapshot(content: str, kind: InstructionKind | str, skill: str | None = None) -> dict:
+    """What a version of an instruction keeps (MAG-1080); the skill a `skill` directive is about (MAG-1082)."""
+    snapshot = {"content": content, "kind": InstructionKind(kind).value}
+    if skill:
+        snapshot["skill"] = skill
+    return snapshot
 
 
 async def _record(
@@ -27,7 +30,7 @@ async def _record(
         kind=RULE_INSTRUCTION,
         key=instruction.id,
         user_id=instruction.user_id,
-        snapshot=instruction_snapshot(instruction.content, instruction.kind),
+        snapshot=instruction_snapshot(instruction.content, instruction.kind, instruction.skill),
         author=author,
         motivated_by=motivated_by,
         note=note,
@@ -44,13 +47,14 @@ class InstructionRepository:
         content: str,
         kind: InstructionKind = InstructionKind.PLANNING,
         *,
+        skill: str | None = None,
         author: str = AUTHOR_OWNER,
         motivated_by: list[dict] | None = None,
         note: str | None = None,
     ) -> Instruction:
         """Write the instruction and its first version in one transaction (MAG-1080)."""
         async with agent_session() as session:
-            instruction = Instruction(id=uuid.uuid4().hex, user_id=user_id, content=content, kind=kind)
+            instruction = Instruction(id=uuid.uuid4().hex, user_id=user_id, content=content, kind=kind, skill=skill)
             session.add(instruction)
             instruction.version = await _record(session, instruction, author, motivated_by, note, None)
             await session.commit()
@@ -65,6 +69,15 @@ class InstructionRepository:
             if kind is not None:
                 query = query.where(Instruction.kind == kind)
             result = await session.execute(query.order_by(Instruction.created_at.desc()))
+            return list(result.scalars().all())
+
+    async def find_for_skill(self, user_id: str, skill: str | None = None) -> list[Instruction]:
+        """A user's preferences for a shipped skill (MAG-1082) — of one skill, or of all of them —, oldest first."""
+        async with agent_session() as session:
+            query = select(Instruction).where(Instruction.user_id == user_id, Instruction.kind == InstructionKind.SKILL)
+            if skill is not None:
+                query = query.where(Instruction.skill == skill)
+            result = await session.execute(query.order_by(Instruction.created_at.asc()))
             return list(result.scalars().all())
 
     async def find_user_ids(self, kind: InstructionKind | None = None) -> list[str]:
