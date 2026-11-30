@@ -19,6 +19,7 @@ UTILITY = "utility"
 APPROVAL_REPLY = "approval_reply"
 CHECKER = "checker"
 RECALL_PLAN = "recall_plan"
+SKILL_CLEANUP = "skill_cleanup"
 
 MODEL_BY_RUN: dict[str, str] = {
     CHAT: "sonnet",  # conversation, interruption, overlay, validated action
@@ -31,6 +32,7 @@ MODEL_BY_RUN: dict[str, str] = {
     APPROVAL_REPLY: "sonnet",  # owner's answer to a held action (blocking, irreversible)
     CHECKER: "sonnet",  # blocking check of an autonomous write
     RECALL_PLAN: "haiku",  # plan of the recall of a written chat turn
+    SKILL_CLEANUP: "haiku",  # second pass on a skill Maggie writes
 }
 
 
@@ -46,6 +48,7 @@ EFFORT_BY_RUN: dict[str, str] = {
     APPROVAL_REPLY: "low",
     CHECKER: "low",
     RECALL_PLAN: "low",
+    SKILL_CLEANUP: "low",
 }
 
 # Prefixes of the models that refuse `effort`.

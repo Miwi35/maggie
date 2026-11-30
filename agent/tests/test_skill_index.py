@@ -571,6 +571,76 @@ class TestLockedSkillTools:
         assert "Version du propriétaire" in await index.get("verrouillee")
 
 
+class TestPatchSkillTool:
+    async def _call(self, index, arguments) -> dict:
+        from app.llm.tools import ToolRouter
+        from app.native_tools import build_native_registry
+
+        with patch("app.skills.tools.skill_index", index):
+            result = await ToolRouter(natives=build_native_registry()).call_tool("patch_skill", arguments, user_id="u")
+        return json.loads(result)
+
+    async def test_patch_skill_replaces_the_one_passage_and_keeps_the_rest(self, agent_db):
+        index = _index()
+        await index.create("s", "Desc", ["t"], "Étape 1\n  Étape 2 : vieux\nÉtape 3", "u")
+
+        result = await self._call(index, {"name": "s", "old_text": "vieux", "new_text": "neuf"})
+
+        assert result["patched"] is True
+        assert (await index.get_skill("s")).content == "Étape 1\n  Étape 2 : neuf\nÉtape 3"
+        assert index.store.load("s")[1] == "Étape 1\n  Étape 2 : neuf\nÉtape 3"
+
+    async def test_patch_skill_on_a_passage_absent_changes_nothing(self, agent_db):
+        index = _index()
+        await index.create("s", "Desc", [], "Étape 1", "u")
+
+        result = await self._call(index, {"name": "s", "old_text": "absent", "new_text": "x"})
+
+        assert result["found"] == 0 and "exactly once" in result["error"]
+        assert (await index.get_skill("s")).content == "Étape 1"
+        assert index.store.load("s")[1] == "Étape 1"
+
+    async def test_patch_skill_on_a_passage_found_twice_changes_nothing(self, agent_db):
+        index = _index()
+        await index.create("s", "Desc", [], "a et a", "u")
+
+        result = await self._call(index, {"name": "s", "old_text": "a", "new_text": "b"})
+
+        assert result["found"] == 2
+        assert (await index.get_skill("s")).content == "a et a"
+        assert index.store.load("s")[1] == "a et a"
+
+    async def test_patch_skill_on_a_locked_skill_says_locked_and_changes_nothing(self, agent_db):
+        from app.skills.index import LOCKED_SKILL_DETAIL
+
+        index = _index()
+        await index.create("s", "Desc", [], "Version du propriétaire", "u", by_owner=True)
+        before = (index.store.load("s"), await index.get("s"))
+
+        result = await self._call(index, {"name": "s", "old_text": "Version", "new_text": "Autre"})
+
+        assert result == {"error": "locked", "skill": "s", "detail": LOCKED_SKILL_DETAIL}
+        assert (index.store.load("s"), await index.get("s")) == before
+
+    async def test_patch_skill_on_an_unknown_skill_says_not_found(self, agent_db):
+        result = await self._call(_index(), {"name": "nope", "old_text": "a", "new_text": "b"})
+
+        assert "not found" in result["error"]
+
+    async def test_the_new_passage_goes_through_the_cleanup(self, agent_db):
+        from app.skills.cleanup import CleanedSkill
+
+        index = _index()
+        await index.create("s", "Desc", [], "Appelle X puis finis", "u")
+        cleanup = AsyncMock(return_value=CleanedSkill(None, "la personne", True))
+        with patch("app.skills.tools.clean_skill", new=cleanup):
+            result = await self._call(index, {"name": "s", "old_text": "X", "new_text": "Marie"})
+
+        assert cleanup.call_args.kwargs["content"] == "Marie"
+        assert result["rewritten"] is True and result["new_text"] == "la personne"
+        assert (await index.get_skill("s")).content == "Appelle la personne puis finis"
+
+
 def test_skill_table_is_registered_for_create_all():
     """A model missing from app.main's imports is never created in maggie_agent, and every skill write then fails."""
     import app.main  # noqa: F401
