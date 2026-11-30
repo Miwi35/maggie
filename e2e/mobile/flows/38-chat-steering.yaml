@@ -6,7 +6,7 @@ tags:
 # A message sent while Maggie answers joins her turn (MAG-1089, journey MAG-99).
 #
 # `07s-steer-sport-evening` streams the first step slowly, so the second message is sent while the
-# first words are on screen: « Arrêter » sits beside « Envoyer », the message is marked
+# turn runs: « Arrêter » sits beside « Envoyer », the message is marked
 # « Pris en compte », and one single answer arrives, built from the day of the second message.
 #
 # Text selectors are regexes wrapped in `.*`, for the reason given in `01`.
@@ -32,10 +32,8 @@ tags:
 - tapOn:
     id: "chat_send"
 
-# Maggie has started: the field is free, the stop is beside the send button.
-- extendedWaitUntil:
-    visible: ".*Je regarde vos soirées libres.*"
-    timeout: 60000
+# Maggie has started (the phone shows the answer once it is complete, so the stop is the signal):
+# the field is free, the stop is beside the send button.
 - extendedWaitUntil:
     visible:
       id: "chat_stop"

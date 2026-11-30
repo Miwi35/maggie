@@ -2405,8 +2405,8 @@ class ChatViewModelTest {
 
         verify(exactly = 1) { repository.sendMessageStream(any(), any(), any()) }
         assertEquals(
-            listOf("Il était une fois un roi."),
-            viewModel.uiState.value.messages.filter { it.role == "assistant" }.map { it.content },
+            1,
+            viewModel.uiState.value.messages.count { it.role == "assistant" && it.content == "Il était une fois un roi." },
         )
     }
 

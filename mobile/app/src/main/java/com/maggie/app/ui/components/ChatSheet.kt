@@ -536,24 +536,26 @@ internal fun ChatSendButtons(
     onStop: () -> Unit,
     onSend: () -> Unit,
 ) {
-    if (answering) {
-        OutlinedIconButton(
-            onClick = onStop,
-            modifier = Modifier.size(48.dp).testTag(UiTags.CHAT_STOP).semantics { contentDescription = "Arrêter Maggie" },
-            shape = CircleShape,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-        ) {
-            Box(Modifier.size(14.dp).background(MaterialTheme.colorScheme.onSurface))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (answering) {
+            OutlinedIconButton(
+                onClick = onStop,
+                modifier = Modifier.size(48.dp).testTag(UiTags.CHAT_STOP).semantics { contentDescription = "Arrêter Maggie" },
+                shape = CircleShape,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Box(Modifier.size(14.dp).background(MaterialTheme.colorScheme.onSurface))
+            }
+            Spacer(modifier = Modifier.width(8.dp))
         }
-        Spacer(modifier = Modifier.width(8.dp))
-    }
-    FilledIconButton(
-        onClick = onSend,
-        modifier = Modifier.testTag(UiTags.CHAT_SEND),
-        enabled = canSend,
-        colors = IconButtonDefaults.filledIconButtonColors(),
-    ) {
-        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Envoyer")
+        FilledIconButton(
+            onClick = onSend,
+            modifier = Modifier.testTag(UiTags.CHAT_SEND),
+            enabled = canSend,
+            colors = IconButtonDefaults.filledIconButtonColors(),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Envoyer")
+        }
     }
 }
 
