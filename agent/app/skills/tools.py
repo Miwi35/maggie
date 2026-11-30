@@ -1,6 +1,7 @@
 import json
 
-from app.skills.index import LOCKED_SKILL_DETAIL, SkillLocked, skill_index
+from app.skills.cleanup import CleanedSkill, clean_skill
+from app.skills.index import LOCKED_SKILL_DETAIL, PassageNotFound, SkillLocked, skill_index
 
 # Skill tools (always available — chat + proaction)
 SKILL_TOOLS = [
@@ -13,6 +14,7 @@ SKILL_TOOLS = [
             "Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' "
             "one, one run at a set time schedule_proaction, knowledge about the owner or the people around him "
             "a fiche (memory_write_fiche). "
+            "The text is re-read to remove personal details: a fact about the owner goes in a fiche. "
             "Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. "
             "The owner sees and edits skills in the admin, Réglages \u203a Agent \u203a Compétences. "
             "Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), "
@@ -80,7 +82,7 @@ SKILL_TOOLS = [
         "name": "update_skill",
         "description": (
             "Change a skill that exists (name from list_skills); read it with get_skill first, since content "
-            "replaces the whole text. Tags replace the old ones: keep them, "
+            "replaces the whole text. To fix one step, patch_skill. Tags replace the old ones: keep them, "
             "and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', "
             "'moment:planification') when the user says when it should be applied."
         ),
@@ -109,6 +111,23 @@ SKILL_TOOLS = [
         },
     },
     {
+        "name": "patch_skill",
+        "description": (
+            "Replace one passage of a skill that exists (name from list_skills), when a step no longer works: "
+            "old_text must appear exactly once in its text (read it with get_skill first), new_text takes its "
+            "place, the rest stays as it is."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "The skill name to patch"},
+                "old_text": {"type": "string", "description": "The passage to replace; appears exactly once"},
+                "new_text": {"type": "string", "description": "The passage that takes its place"},
+            },
+            "required": ["name", "old_text", "new_text"],
+        },
+    },
+    {
         "name": "delete_skill",
         "description": (
             "Delete a skill by name (from list_skills). "
@@ -132,6 +151,21 @@ def _locked_skill_result(e: SkillLocked) -> str:
     return json.dumps({"error": "locked", "skill": e.name, "detail": LOCKED_SKILL_DETAIL}, ensure_ascii=False)
 
 
+async def _clean(user_id: str, *, description: str | None, content: str):
+    from app.container import container
+
+    return await clean_skill(container.llm_client, user_id, description=description, content=content)
+
+
+def _skill_result(entry, cleaned) -> str:
+    result = {"name": entry.name, "description": entry.description, "tags": entry.tags, "rewritten": cleaned.rewritten}
+    if cleaned.rewritten:
+        result["description"] = entry.description
+        if cleaned.content:
+            result["content"] = cleaned.content
+    return json.dumps(result, ensure_ascii=False)
+
+
 async def handle_create_skill(arguments: dict, user_id: str) -> str:
     name = arguments.get("name", "")
     description = arguments.get("description", "")
@@ -143,11 +177,12 @@ async def handle_create_skill(arguments: dict, user_id: str) -> str:
         return json.dumps({"error": "'name' must be 200 characters or fewer"})
     if not isinstance(tags, list):
         return json.dumps({"error": "'tags' must be a list of strings"})
+    cleaned = await _clean(user_id, description=description, content=content)
     try:
-        entry = await skill_index.create(name, description, tags, content, user_id)
+        entry = await skill_index.create(name, cleaned.description, tags, cleaned.content, user_id)
     except SkillLocked as e:
         return _locked_skill_result(e)
-    return json.dumps({"name": entry.name, "description": entry.description, "tags": entry.tags})
+    return _skill_result(entry, cleaned)
 
 
 async def handle_list_skills(arguments: dict, user_id: str) -> str:
@@ -172,19 +207,27 @@ async def handle_update_skill(arguments: dict, user_id: str) -> str:
         return json.dumps({"error": "'name' is required"})
     if arguments.get("tags") is not None and not isinstance(arguments["tags"], list):
         return json.dumps({"error": "'tags' must be a list of strings"})
+    description = arguments.get("description")
+    content = arguments.get("content")
+    cleaned = CleanedSkill(description, content or "", False)
+    if content:
+        cleaned = await _clean(user_id, description=description, content=content)
+    elif description:
+        as_text = await _clean(user_id, description=None, content=description)
+        cleaned = CleanedSkill(as_text.content, "", as_text.rewritten)
     try:
         entry = await skill_index.update(
             name,
-            description=arguments.get("description"),
+            description=cleaned.description,
             tags=arguments.get("tags"),
-            content=arguments.get("content"),
+            content=cleaned.content if content is not None else None,
             user_id=user_id,
         )
     except SkillLocked as e:
         return _locked_skill_result(e)
     if entry is None:
         return json.dumps({"error": f"Skill '{name}' not found"})
-    return json.dumps({"name": entry.name, "description": entry.description, "tags": entry.tags})
+    return _skill_result(entry, cleaned)
 
 
 async def handle_delete_skill(arguments: dict, user_id: str) -> str:
@@ -195,3 +238,24 @@ async def handle_delete_skill(arguments: dict, user_id: str) -> str:
     if not deleted:
         return json.dumps({"error": f"Skill '{name}' not found"})
     return json.dumps({"deleted": True, "name": name})
+
+
+async def handle_patch_skill(arguments: dict, user_id: str) -> str:
+    name = arguments.get("name", "")
+    old_text = arguments.get("old_text")
+    new_text = arguments.get("new_text")
+    if not name or not isinstance(old_text, str) or not old_text or not isinstance(new_text, str):
+        return json.dumps({"error": "'name', 'old_text' and 'new_text' are required"})
+    cleaned = await _clean(user_id, description=None, content=new_text) if new_text.strip() else None
+    try:
+        entry = await skill_index.patch(name, old_text, cleaned.content if cleaned else new_text, user_id)
+    except SkillLocked as e:
+        return _locked_skill_result(e)
+    except PassageNotFound as e:
+        return json.dumps({"error": "old_text must appear exactly once in the skill", "found": e.count})
+    if entry is None:
+        return json.dumps({"error": f"Skill '{name}' not found"})
+    result = {"name": entry.name, "patched": True, "rewritten": bool(cleaned and cleaned.rewritten)}
+    if result["rewritten"]:
+        result["new_text"] = cleaned.content
+    return json.dumps(result, ensure_ascii=False)

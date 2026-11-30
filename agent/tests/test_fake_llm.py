@@ -307,6 +307,16 @@ class TestMatching:
         assert first.content[0].input["title"] == "Fermer les volets"
         assert text_of(second) == "C'est l'heure de fermer les volets, monsieur."
 
+    async def test_the_skill_cleanup_scenario_gives_the_skill_back_unchanged(self):
+        from app.skills.cleanup import SYSTEM_PROMPT as CLEANUP_PROMPT
+
+        client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
+        message = json.dumps({"description": "Rappels", "content": "Étape 1\nÉtape 2"}, ensure_ascii=False)
+
+        answer = await ask(client, message, system=CLEANUP_PROMPT)
+
+        assert text_of(answer) == message
+
     async def test_any_other_written_message_gets_no_recall_plan(self):
         client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
         message = (

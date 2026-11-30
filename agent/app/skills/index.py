@@ -82,6 +82,14 @@ class SkillLocked(Exception):
         self.name = name
 
 
+class PassageNotFound(Exception):
+    """`old_text` is absent from the skill (count 0) or appears more than once; nothing was written."""
+
+    def __init__(self, count: int):
+        super().__init__(count)
+        self.count = count
+
+
 @dataclass
 class SkillIndex:
     """In-memory index of the skills. They are Markdown files (`SkillFiles`); the `skill` table in `maggie_agent`
@@ -240,6 +248,22 @@ class SkillIndex:
         self._remember(entry)
         await self._publish(user_id, {"name": entry.name, "description": entry.description, "tags": entry.tags})
         return entry
+
+    async def patch(self, name: str, old_text: str, new_text: str, user_id: str = "default") -> SkillEntry | None:
+        """Replace the one occurrence of `old_text` in the skill's text; the rest stays as it is."""
+        current = self.store.load(name)
+        if current is None:
+            stored = await self.repo.get(name)
+            if stored is None:
+                return None
+            current = (_entry(stored), stored.content or "")
+        entry, body = current
+        if entry.locked:
+            raise SkillLocked(name)
+        count = body.count(old_text)
+        if count != 1:
+            raise PassageNotFound(count)
+        return await self.update(name, content=body.replace(old_text, new_text, 1), user_id=user_id)
 
     async def delete(self, name: str, user_id: str = "default") -> bool:
         # The row first: a pass that pushed the file's deletion must not find the row and take it for a table to move.

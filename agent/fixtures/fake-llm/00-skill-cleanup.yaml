@@ -1,0 +1,10 @@
+# The second pass on a skill Maggie writes (MAG-1075): the fake gives the skill back unchanged.
+name: skill-cleanup
+description: Any skill Maggie writes comes back from the cleanup as it was, so a chat scenario that creates a skill is never given to the cleanup.
+
+match:
+  system_contains: "tu relis une compétence"
+  user_matches: '(?s)\A(.*)\Z'
+
+turns:
+  - text: '\1'

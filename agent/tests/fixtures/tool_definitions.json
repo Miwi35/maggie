@@ -296,7 +296,7 @@
     },
     {
       "name": "create_skill",
-      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
+      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). The text is re-read to remove personal details: a fact about the owner goes in a fiche. Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -354,7 +354,7 @@
     },
     {
       "name": "update_skill",
-      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
+      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. To fix one step, patch_skill. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -380,6 +380,32 @@
         },
         "required": [
           "name"
+        ]
+      }
+    },
+    {
+      "name": "patch_skill",
+      "description": "Replace one passage of a skill that exists (name from list_skills), when a step no longer works: old_text must appear exactly once in its text (read it with get_skill first), new_text takes its place, the rest stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The skill name to patch"
+          },
+          "old_text": {
+            "type": "string",
+            "description": "The passage to replace; appears exactly once"
+          },
+          "new_text": {
+            "type": "string",
+            "description": "The passage that takes its place"
+          }
+        },
+        "required": [
+          "name",
+          "old_text",
+          "new_text"
         ]
       }
     },
@@ -873,7 +899,7 @@
     },
     {
       "name": "create_skill",
-      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
+      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). The text is re-read to remove personal details: a fact about the owner goes in a fiche. Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -931,7 +957,7 @@
     },
     {
       "name": "update_skill",
-      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
+      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. To fix one step, patch_skill. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -957,6 +983,32 @@
         },
         "required": [
           "name"
+        ]
+      }
+    },
+    {
+      "name": "patch_skill",
+      "description": "Replace one passage of a skill that exists (name from list_skills), when a step no longer works: old_text must appear exactly once in its text (read it with get_skill first), new_text takes its place, the rest stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The skill name to patch"
+          },
+          "old_text": {
+            "type": "string",
+            "description": "The passage to replace; appears exactly once"
+          },
+          "new_text": {
+            "type": "string",
+            "description": "The passage that takes its place"
+          }
+        },
+        "required": [
+          "name",
+          "old_text",
+          "new_text"
         ]
       }
     },
@@ -1468,7 +1520,7 @@
     },
     {
       "name": "create_skill",
-      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
+      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). The text is re-read to remove personal details: a fact about the owner goes in a fiche. Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1526,7 +1578,7 @@
     },
     {
       "name": "update_skill",
-      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
+      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. To fix one step, patch_skill. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1552,6 +1604,32 @@
         },
         "required": [
           "name"
+        ]
+      }
+    },
+    {
+      "name": "patch_skill",
+      "description": "Replace one passage of a skill that exists (name from list_skills), when a step no longer works: old_text must appear exactly once in its text (read it with get_skill first), new_text takes its place, the rest stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The skill name to patch"
+          },
+          "old_text": {
+            "type": "string",
+            "description": "The passage to replace; appears exactly once"
+          },
+          "new_text": {
+            "type": "string",
+            "description": "The passage that takes its place"
+          }
+        },
+        "required": [
+          "name",
+          "old_text",
+          "new_text"
         ]
       }
     },
@@ -2069,7 +2147,7 @@
     },
     {
       "name": "create_skill",
-      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
+      "description": "Create a skill: a procedure Maggie follows for a kind of request (when asked X, do Y), in markdown, listed by name and description in the prompt and loaded with get_skill. A general rule about how she should act is a skill, even about reminders or notifications. Tone and wording are a 'behavior' directive (add_instruction), when she acts on her own a 'planning' one, one run at a set time schedule_proaction, knowledge about the owner or the people around him a fiche (memory_write_fiche). The text is re-read to remove personal details: a fact about the owner goes in a fiche. Before: list_skills; a skill that already covers it is changed with update_skill, never doubled. The owner sees and edits skills in the admin, Réglages › Agent › Compétences. Tag the moment it applies, from what he said: 'moment:chat' (when he asks something), 'moment:proaction' (when a reminder or a proaction comes due), 'moment:planification' (the daily planning). A skill tagged with a moment is put in full in the prompt at that moment; one without stays in the index only.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2127,7 +2205,7 @@
     },
     {
       "name": "update_skill",
-      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
+      "description": "Change a skill that exists (name from list_skills); read it with get_skill first, since content replaces the whole text. To fix one step, patch_skill. Tags replace the old ones: keep them, and add or fix the moment the skill applies ('moment:chat', 'moment:proaction', 'moment:planification') when the user says when it should be applied.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2153,6 +2231,32 @@
         },
         "required": [
           "name"
+        ]
+      }
+    },
+    {
+      "name": "patch_skill",
+      "description": "Replace one passage of a skill that exists (name from list_skills), when a step no longer works: old_text must appear exactly once in its text (read it with get_skill first), new_text takes its place, the rest stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The skill name to patch"
+          },
+          "old_text": {
+            "type": "string",
+            "description": "The passage to replace; appears exactly once"
+          },
+          "new_text": {
+            "type": "string",
+            "description": "The passage that takes its place"
+          }
+        },
+        "required": [
+          "name",
+          "old_text",
+          "new_text"
         ]
       }
     },
