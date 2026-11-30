@@ -64,6 +64,7 @@ import { TaskFormDialog, type TaskData } from './TaskFormDialog'
 import { EventDetailPopover } from './EventDetailPopover'
 import { REVIEW_ACTIVITY, eventTitle } from '../finance/reviewActivity'
 import { WeekPeriodBands } from './WeekPeriodBands'
+import { readCalendarVisibility, writeCalendarVisibility, type CalendarVisibility } from './calendarVisibility'
 import { fetchPeriods, PERIODS_PATH, PERIODS_TOPICS, periodIri } from './periodsApi'
 import type { Period } from './periodsApi'
 import { EventEditDialog } from './EventEditDialog'
@@ -629,8 +630,13 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
   // The agendas the modules keep: a line each in the filter, whatever the module (MAG-820).
   const [moduleAgendas, setModuleAgendas] = useState<CalendarData[]>([])
   const moduleIdsRef = useRef<string[]>([])
+  const storedVisibilityRef = useRef<CalendarVisibility | null | undefined>(undefined)
+  if (storedVisibilityRef.current === undefined) storedVisibilityRef.current = readCalendarVisibility()
+  const hiddenIds = useMemo(() => new Set(storedVisibilityRef.current?.hidden ?? []), [])
+  const notHidden = useCallback((ids: string[]) => ids.filter((id) => !hiddenIds.has(bareId(id))), [hiddenIds])
+  const visibilityTouchedRef = useRef(false)
   const [enabledCalendars, setEnabledCalendars] = useState<Set<string> | null>(null)
-  const [showPeriods, setShowPeriods] = useState(true)
+  const [showPeriods, setShowPeriods] = useState(storedVisibilityRef.current?.showPeriods ?? true)
   const [miniCalDate, setMiniCalDate] = useState(new Date())
   const [currentView, setCurrentView] = useState<CalendarView>('dayGridMonth')
   const [activeRange, setActiveRange] = useState<{ start: Date; end: Date } | null>(null)
@@ -685,7 +691,7 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
         setModuleAgendas(modules)
         const fresh = modules.filter((c) => !knownCalendarIds.current.has(c.id))
         for (const c of fresh) knownCalendarIds.current.add(c.id)
-        setEnabledCalendars((prev) => (prev === null || 0 === fresh.length ? prev : new Set([...prev, ...fresh.map((c) => c.id)])))
+        setEnabledCalendars((prev) => (prev === null || 0 === fresh.length ? prev : new Set([...prev, ...notHidden(fresh.map((c) => c.id))])))
       })
       .catch((error) => console.error(error))
 
@@ -706,10 +712,10 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
         const fresh = cals.filter((c) => !known.has(c.id))
         for (const c of fresh) known.add(c.id)
         setEnabledCalendars((prev) => {
-          if (prev === null) return new Set([...cals.map((c) => c.id), ...moduleIdsRef.current, TASKS_LINE, MEALS_LINE, PROACTION_LINE])
+          if (prev === null) return new Set(notHidden([...cals.map((c) => c.id), ...moduleIdsRef.current, TASKS_LINE, MEALS_LINE, PROACTION_LINE]))
           // Keep existing toggles (a hidden agenda stays hidden), show the agendas never seen before
           const next = new Set(prev)
-          for (const c of fresh) next.add(c.id)
+          for (const id of notHidden(fresh.map((c) => c.id))) next.add(id)
           return next
         })
 
@@ -720,7 +726,7 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
 
         return false
       })
-  }, [dataProvider, moduleCalendar])
+  }, [dataProvider, moduleCalendar, notHidden])
 
   useEffect(() => { loadCalendars() }, [loadCalendars])
 
@@ -737,7 +743,7 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
 
   useEffect(() => {
     const saved = preferences?.enabledAgendaIds
-    if (!Array.isArray(saved) || 0 === saved.length || 0 === calendars.length || preferencesApplied.current.agendas) return
+    if (storedVisibilityRef.current || !Array.isArray(saved) || 0 === saved.length || 0 === calendars.length || preferencesApplied.current.agendas) return
     preferencesApplied.current.agendas = true
     const savedIds = new Set(saved.map(bareId))
     const shown = calendars.filter((c) => savedIds.has(bareId(c.id)))
@@ -2223,6 +2229,7 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
   }, [])
 
   const toggleCalendar = useCallback((calId: string) => {
+    visibilityTouchedRef.current = true
     setEnabledCalendars((prev) => {
       if (!prev) return prev
       const next = new Set(prev)
@@ -2231,6 +2238,12 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
       return next
     })
   }, [])
+
+  useEffect(() => {
+    if (!visibilityTouchedRef.current || !enabledCalendars) return
+    const known = [...calendars.map((c) => c.id), ...moduleAgendas.map((c) => c.id), TASKS_LINE, MEALS_LINE, PROACTION_LINE]
+    writeCalendarVisibility({ hidden: known.filter((id) => !enabledCalendars.has(id)).map(bareId), showPeriods })
+  }, [enabledCalendars, showPeriods, calendars, moduleAgendas])
 
   // --- Toolbar title ---
   const title = useMemo(() => getToolbarTitle(currentView, activeRange), [currentView, activeRange])
@@ -2606,7 +2619,10 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
             })}
             <Box
               data-testid="periods-row"
-              onClick={() => setShowPeriods((v) => !v)}
+              onClick={() => {
+                visibilityTouchedRef.current = true
+                setShowPeriods((v) => !v)
+              }}
               sx={{
                 display: 'flex',
                 alignItems: 'center',

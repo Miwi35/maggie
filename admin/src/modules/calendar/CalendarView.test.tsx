@@ -864,6 +864,7 @@ describe('CalendarView — the period bands', { timeout: 30_000 }, () => {
   const bands = () => screen.queryAllByTestId('period-band').map((band) => band.getAttribute('data-period'))
 
   beforeEach(() => {
+    localStorage.clear()
     vi.clearAllMocks()
     mockGetList.mockImplementation((resource: string) => {
       if (resource === 'agendas') {

@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CalendarView } from './CalendarView'
 
@@ -58,6 +58,7 @@ const row = (name: string) =>
 
 describe('CalendarView — saved preferences', { timeout: 60_000 }, () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.clearAllMocks()
     vi.stubGlobal('EventSource', MockEventSource)
     mockGetList.mockImplementation((resource: string) =>
@@ -156,6 +157,95 @@ describe('CalendarView — saved preferences', { timeout: 60_000 }, () => {
     await open()
 
     expect(screen.getByRole('button', { name: 'Mois' })).toHaveClass('MuiButton-contained')
+    for (const agenda of AGENDAS) {
+      expect(within(row(agenda.name)).getByRole('checkbox')).toBeChecked()
+    }
+  })
+})
+
+describe('CalendarView — remembered checkboxes (MAG-1071)', { timeout: 60_000 }, () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.clearAllMocks()
+    vi.stubGlobal('EventSource', MockEventSource)
+    mockGetList.mockImplementation((resource: string) =>
+      Promise.resolve('agendas' === resource ? { data: AGENDAS, total: AGENDAS.length } : { data: [], total: 0 }),
+    )
+    stubPreferences({ enabledAgendaIds: [] })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const open = async () => {
+    const view = render(<CalendarView />)
+    await waitFor(() => expect(screen.getAllByTestId('agenda-row')).toHaveLength(AGENDAS.length))
+
+    return view
+  }
+
+  const remount = async () => {
+    cleanup()
+    await open()
+  }
+
+  test('an unchecked agenda stays unchecked after a remount', async () => {
+    await open()
+    await userEvent.click(row('Famille'))
+    await waitFor(() => expect(within(row('Famille')).getByRole('checkbox')).not.toBeChecked())
+
+    await remount()
+
+    expect(within(row('Famille')).getByRole('checkbox')).not.toBeChecked()
+    expect(within(row('Perso')).getByRole('checkbox')).toBeChecked()
+  })
+
+  test('the Périodes line stays unchecked after a remount', async () => {
+    await open()
+    await userEvent.click(screen.getByTestId('periods-row'))
+    await waitFor(() => expect(within(screen.getByTestId('periods-row')).getByRole('checkbox')).not.toBeChecked())
+
+    await remount()
+
+    expect(within(screen.getByTestId('periods-row')).getByRole('checkbox')).not.toBeChecked()
+  })
+
+  test('the Tâches line stays unchecked after a remount', async () => {
+    await open()
+    const tasks = () => screen.getAllByTestId('module-agenda-row').find((line) => line.textContent?.includes('Tâches'))!
+    await userEvent.click(tasks())
+    await waitFor(() => expect(within(tasks()).getByRole('checkbox')).not.toBeChecked())
+
+    await remount()
+
+    expect(within(tasks()).getByRole('checkbox')).not.toBeChecked()
+  })
+
+  test('an agenda unknown to the stored state starts checked', async () => {
+    localStorage.setItem('maggie.calendar.visibility', JSON.stringify({ hidden: ['01FAMILLE'], showPeriods: true }))
+    await open()
+
+    expect(within(row('Famille')).getByRole('checkbox')).not.toBeChecked()
+    expect(within(row('Perso')).getByRole('checkbox')).toBeChecked()
+    expect(within(row('Travail')).getByRole('checkbox')).toBeChecked()
+  })
+
+  test('the account preference applies only when nothing is stored', async () => {
+    stubPreferences({ enabledAgendaIds: ['/api/agendas/01PERSO'] })
+    localStorage.setItem('maggie.calendar.visibility', JSON.stringify({ hidden: [], showPeriods: true }))
+    await open()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    for (const agenda of AGENDAS) {
+      expect(within(row(agenda.name)).getByRole('checkbox')).toBeChecked()
+    }
+  })
+
+  test('an unreadable stored state is ignored', async () => {
+    localStorage.setItem('maggie.calendar.visibility', '{broken')
+    await open()
+
     for (const agenda of AGENDAS) {
       expect(within(row(agenda.name)).getByRole('checkbox')).toBeChecked()
     }
