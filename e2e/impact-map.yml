@@ -447,6 +447,10 @@ web:
       - 'agent/fixtures/fake-llm/96-memory-*.yaml'
   e2e/web/tests/chat-stop.spec.ts:
     areas: [chat, dashboard]
+  e2e/web/tests/chat-steering.spec.ts:
+    areas: [chat, realtime]
+    paths:
+      - 'agent/fixtures/fake-llm/07s-steer-sport-evening.yaml'
   e2e/web/tests/chat-voice-message.spec.ts:
     areas: [chat, realtime]
     paths:

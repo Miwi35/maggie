@@ -9,7 +9,7 @@ import type { ContextState } from '../mind/types'
 /**
  * Stopping Maggie and correcting the message, as on Claude (MAG-320).
  *
- * « Arrêter » replaces « Envoyer » while she answers; it closes the stream, tells the agent
+ * « Arrêter » sits beside « Envoyer » while she answers; it closes the stream, tells the agent
  * (`/chat/interrupt`) and puts the message back in the field. The next send carries the id
  * of the message it corrects (`replaces`). « Modifier » does the same for the last message.
  */
@@ -180,7 +180,7 @@ describe('ChatWidget — stop and correct', () => {
     localStorage.removeItem('user')
   })
 
-  test('« Arrêter » replaces « Envoyer » while Maggie answers, and goes back once she is done', async () => {
+  test('« Arrêter » sits beside « Envoyer » while Maggie answers, and goes once she is done', async () => {
     const user = userEvent.setup()
     renderWithTheme(<Host />)
     await screen.findByText('Il reste 120 €.')
@@ -190,9 +190,10 @@ describe('ChatWidget — stop and correct', () => {
     await user.click(screen.getByRole('button', { name: 'Envoyer' }))
 
     const stop = await screen.findByTestId('chat-stop')
-    expect(stop).toHaveAccessibleName('Arrêter')
+    expect(stop).toHaveAccessibleName('Arrêter Maggie')
     expect(stop).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Envoyer' })).not.toBeInTheDocument()
+    const send = screen.getByRole('button', { name: 'Envoyer' })
+    expect(stop.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     act(() => stream.end())
     await waitFor(() => expect(screen.queryByTestId('chat-stop')).not.toBeInTheDocument())

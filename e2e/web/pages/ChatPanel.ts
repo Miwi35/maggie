@@ -43,8 +43,12 @@ export class ChatPanel {
   /** The microphone. Its name flips to "Arrêter la dictée" while it records. */
   readonly dictateButton: Locator
   readonly stopDictationButton: Locator
-  /** « Arrêter », which takes the place of « Envoyer » while Maggie answers (MAG-320). */
+  /** « Arrêter », which sits beside « Envoyer » while Maggie answers (MAG-320, MAG-1087). */
   readonly stopButton: Locator
+  /** « Envoyer », there with or without a turn running. */
+  readonly sendButton: Locator
+  /** « Pris en compte », under each message that joined a running turn (MAG-1087). */
+  readonly joinedTags: Locator
   /** Maggie's 64px portrait, bottom right: opens the conversation and is gone while it is open. */
   readonly portrait: Locator
   /** The unread badge on the portrait (MAG-966). */
@@ -60,6 +64,8 @@ export class ChatPanel {
     this.chatTab = this.panel.getByRole('tab', { name: 'Chat' })
     this.mindTab = this.panel.getByRole('tab', { name: 'Mind' })
     this.stopButton = this.panel.getByTestId('chat-stop')
+    this.sendButton = this.panel.getByRole('button', { name: 'Envoyer' })
+    this.joinedTags = this.panel.getByTestId('chat-joined')
     this.closeButton = this.panel.getByRole('button', { name: 'Fermer la conversation' })
     this.threadsButton = this.panel.getByRole('button', { name: 'Fils de discussion' })
     this.threadsDialog = page.getByRole('dialog', { name: 'Fils de discussion' })

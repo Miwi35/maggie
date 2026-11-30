@@ -42,7 +42,7 @@ test('Arrêter stops the answer and gives the message back; the corrected one re
     await chat.input.fill(QUESTION)
     await chat.input.press('Enter')
     await expect(chat.message(FIRST_WORDS)).toBeVisible()
-    await expect(chat.stopButton).toHaveAccessibleName('Arrêter')
+    await expect(chat.stopButton).toHaveAccessibleName('Arrêter Maggie')
 
     const interrupted = page.waitForResponse(
       (response) => response.url().includes('/agent/chat/interrupt') && response.request().method() === 'POST',
