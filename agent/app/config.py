@@ -217,6 +217,11 @@ class Settings(BaseSettings):
     memory_night_interval_seconds: int = 600
     memory_night_max_calls: int = 200
     memory_night_tick_calls: int = 40
+    # The evening review (MAG-1090): once a local day, from this hour of each owner's clock (before the night of the
+    # memory), a judge reads at most `max_turns` of the turns started since the last review, oldest first.
+    evening_review_hour: int = 1
+    evening_review_max_turns: int = 50
+    evening_review_interval_seconds: int = 600
     # A regularity needs at least this many different conversations to prove it.
     memory_night_min_proofs: int = 2
     # A fiche whose last claim is older than this is looked at for forgetting (age, use and links shown).

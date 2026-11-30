@@ -1,0 +1,9 @@
+# The evening review's judge (MAG-1090): the fake files every turn under « créer un événement », judged ok.
+name: evening-review
+description: Any turn the evening review gives the judge comes back as a tagged run filed under « créer un événement », with no miss.
+
+match:
+  system_contains: "tu es le juge de la revue du soir"
+
+turns:
+  - text: '{"type": "créer un événement", "new_type_description": null, "verdict": "ok", "rule": {"kind": "generic", "key": null}, "motif": null, "scope": null, "proposal": null}'

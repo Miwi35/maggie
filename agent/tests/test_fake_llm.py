@@ -318,6 +318,17 @@ class TestMatching:
 
         assert text_of(answer) == message
 
+    async def test_the_evening_review_scenario_answers_a_tagged_run(self):
+        from app.review.evening import SYSTEM_PROMPT as REVIEW_PROMPT
+        from app.review.evening import valid_answer
+
+        client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
+
+        answer = await ask(client, json.dumps({"tour": {"message_du_proprietaire": "ajoute le dentiste jeudi"}}), system=REVIEW_PROMPT)
+
+        assert valid_answer(json.loads(text_of(answer)))
+        assert json.loads(text_of(answer))["type"] == "créer un événement"
+
     async def test_any_other_written_message_gets_no_recall_plan(self):
         client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
         message = (
