@@ -13,6 +13,7 @@ from app.api.routes import router
 from app.background import connection as queue_connection
 from app.background.proaction_consumer import start_consumer
 from app.background.scheduler import start_scheduler
+from app.background.work_runner import work_runner
 from app.container import container
 from app.db.agent_engine import ensure_agent_tables
 from app.db.chat_read_state_model import ChatReadState  # noqa: F401 — register model with AgentBase before create_all
@@ -39,6 +40,7 @@ from app.db.skill_model import Skill  # noqa: F401 — register model with Agent
 from app.db.style_proposal_model import StyleProposal  # noqa: F401 — register model with AgentBase before create_all
 from app.db.turn_review_model import TurnReview, TurnType  # noqa: F401 — register models before create_all
 from app.db.user_setting_model import UserSetting  # noqa: F401 — register model with AgentBase before create_all
+from app.db.work_model import Work  # noqa: F401 — register model with AgentBase before create_all
 from app.e2e_coverage import setup_journey_coverage
 from app.error_tracking import init_error_tracking
 from app.llm.transcription import close_transcription_client
@@ -163,6 +165,8 @@ async def lifespan(app: FastAPI):
         await skill_files.stop()
     with contextlib.suppress(Exception):
         await turn_runner.shutdown()
+    with contextlib.suppress(Exception):
+        await work_runner.shutdown()
     with contextlib.suppress(Exception):
         await queue_connection.disconnect()
     with contextlib.suppress(Exception):

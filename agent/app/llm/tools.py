@@ -153,7 +153,7 @@ class ToolRouter:
             if user_id is None:
                 return json.dumps({"error": "user_id required for native tools"})
             try:
-                return await tool.handler(arguments, ToolCallContext(user_id, source, context_id))
+                return await tool.handler(arguments, ToolCallContext(user_id, source, context_id, origin))
             except Exception as e:
                 logger.error(f"Native tool call failed: {name}({arguments}): {e}")
                 return json.dumps({"error": f"Tool call failed: {e}"})

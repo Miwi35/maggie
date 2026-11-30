@@ -65,6 +65,14 @@ EXECUTION_PREAMBLE = (
     "si un outil répond « pending_approval », il a déjà la demande sous les yeux ; "
     "dis-lui ce que tu attends de lui, sans la relancer."
 )
+# A work in progress runs in the background (MAG-1081): the same prefix as the chat, this in the volatile part.
+TASK_PREAMBLE = (
+    "\n\nTu travailles en tâche de fond sur un travail ouvert pour lui ; il n'attend pas dans le chat. "
+    "Tiens-le à jour avec update_work. Lance ensemble les délégations indépendantes. "
+    "Ton texte final est ton rapport, posté tel quel dans le fil : fait, reste, ce qui attend sa réponse. "
+    "Une hésitation passe par ask_owner. "
+    "Si tu dois attendre un tiers, pose waitingFor et nextCheck."
+)
 # A check is triaged on Maggie's verdict (MAG-886): the code chooses the channel, never the words.
 CHECK_VERDICT_RULES = (
     "\n\nCette consigne vérifie ou surveille : "
@@ -74,6 +82,15 @@ CHECK_VERDICT_RULES = (
     "compare à sa dernière valeur vérifiée et dis dans changed ce qui a changé depuis, "
     "avec les deux valeurs, et laisse-le vide si rien n'a changé."
 )
+
+
+def work_message(work) -> str:
+    """The turn the work run answers: what was asked, when it is finished, the steps as they stand."""
+    steps = "\n".join(f"- [{'x' if step.get('done') else ' '}] {step.get('label', '')}" for step in (work.steps or []))
+    return (
+        f"[Travail en cours] {work.title}\n\nDemande : {work.request}\n"
+        f"Terminé quand : {work.done_when or '—'}\nÉtapes :\n{steps or '—'}"
+    )
 
 
 def signaled_topics_section(signaled_topics: list[dict] | tuple[dict, ...]) -> str:
@@ -259,6 +276,65 @@ class LLMGateway:
             result["context_id"] = await self._resolve_proaction_context(result.get("response", ""), user_id)
         # A check's message may never be stored (MAG-886): its thread is found once the code has
         # chosen to deliver it, through `proaction_context`, so a run that says nothing opens none.
+        return result
+
+    async def work(self, work) -> dict:
+        """Run a work in progress in the background (MAG-1081): Maggie herself, with the chat's tools and prefix.
+
+        Its writes go through the checker, with the owner's message that opened the work for his words.
+        """
+        if self.client is None:
+            return {
+                "response": "AI service is not configured.",
+                "tool_calls": [],
+                "error": "AI service is not configured.",
+            }
+
+        user_id = str(work.user_id)
+        tz = await resolve_user_timezone(user_id)
+        origin = owner_message_origin(work.message_id) if work.message_id else None
+        routed = OriginToolRouter(self.tool_router, origin) if origin else self.tool_router
+        tracer = TracingToolRouter(CheckedToolRouter(routed, self.client, origin=origin))
+        tools = with_web_search(await self.tool_router.get_tool_definitions(source="work"), tz)
+
+        system_prompt = await self.system_prompt.build(
+            user_id,
+            tools=tools,
+            preamble=TASK_PREAMBLE,
+            moment=MOMENT_CHAT,
+            current_context_id=work.context_id,
+            about=work.request,
+            source="work",
+        )
+        messages = await build_history(user_id, context_id=work.context_id, pending_message=work_message(work), tz=tz)
+
+        model = model_for(CHAT)
+        try:
+            result = await run_tool_loop(
+                system_prompt,
+                messages,
+                tools,
+                client=await client_for(user_id, self.client),
+                tool_router=tracer,
+                user_id=user_id,
+                model=model,
+                effort=effort_for(CHAT),
+                call_type="work",
+                source="work",
+                context_id=work.context_id,
+                max_iterations=settings.work_max_iterations,
+            )
+            result["response"] = strip_thread_label(result["response"])
+        except anthropic.APIStatusError as e:
+            logger.error(f"Work API error: {e.message}")
+            await self._alert_if_provider(e, user_id)
+            return {"response": API_ERROR_MESSAGE, "tool_calls": [], "error": e.message}
+        except anthropic.APIConnectionError as e:
+            logger.error(f"Work connection error: {e}")
+            return {"response": UNREACHABLE_MESSAGE, "tool_calls": [], "error": str(e)}
+
+        result["model"] = model
+        result["trace"] = tracer.calls
         return result
 
     async def proaction_context(self, response: str, user_id: str) -> str | None:

@@ -176,6 +176,11 @@
       null
     ],
     [
+      "GET",
+      "/work",
+      null
+    ],
+    [
       "POST",
       "/approvals/{approval_id}/approve",
       null
@@ -291,6 +296,11 @@
       null
     ],
     [
+      "POST",
+      "/work/{work_id}/stop",
+      null
+    ],
+    [
       "PUT",
       "/chat/read",
       null
@@ -373,6 +383,8 @@
     "/transcribe",
     "/tts/synthesize",
     "/tts/voice",
-    "/tts/voices"
+    "/tts/voices",
+    "/work",
+    "/work/{work_id}/stop"
   ]
 }

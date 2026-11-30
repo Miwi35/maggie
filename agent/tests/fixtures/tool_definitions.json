@@ -592,6 +592,74 @@
       }
     },
     {
+      "name": "start_work",
+      "description": "Open a work in progress and carry it out in the background, so the owner does not wait in the chat. Open one when the request needs several specialists or several domains, or has to wait for something (a payment, a reply); a small request you answer in this turn, without a work. 'title' is short; 'request' is the whole request restated, with everything the run needs; 'doneWhen' says when it is finished; 'steps' are the labels of the steps you plan. After the call, say in one sentence that you are taking care of it, and end the turn.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "request": {
+            "type": "string"
+          },
+          "doneWhen": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "request",
+          "doneWhen",
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "update_work",
+      "description": "Keep the work you are running up to date; the owner sees it. 'now' is one sentence on what you are doing; 'steps' replaces the whole list; 'waitingFor' and 'nextCheck' (ISO date and time) say what you wait for and when you will look again. Only inside a work.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "label",
+                "done"
+              ]
+            }
+          },
+          "waitingFor": {
+            "type": "string"
+          },
+          "nextCheck": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    {
       "name": "get_events",
       "description": "Events",
       "input_schema": {
@@ -1198,6 +1266,74 @@
         "required": [
           "text"
         ]
+      }
+    },
+    {
+      "name": "start_work",
+      "description": "Open a work in progress and carry it out in the background, so the owner does not wait in the chat. Open one when the request needs several specialists or several domains, or has to wait for something (a payment, a reply); a small request you answer in this turn, without a work. 'title' is short; 'request' is the whole request restated, with everything the run needs; 'doneWhen' says when it is finished; 'steps' are the labels of the steps you plan. After the call, say in one sentence that you are taking care of it, and end the turn.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "request": {
+            "type": "string"
+          },
+          "doneWhen": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "request",
+          "doneWhen",
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "update_work",
+      "description": "Keep the work you are running up to date; the owner sees it. 'now' is one sentence on what you are doing; 'steps' replaces the whole list; 'waitingFor' and 'nextCheck' (ISO date and time) say what you wait for and when you will look again. Only inside a work.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "label",
+                "done"
+              ]
+            }
+          },
+          "waitingFor": {
+            "type": "string"
+          },
+          "nextCheck": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     },
     {
@@ -1825,6 +1961,74 @@
         "required": [
           "text"
         ]
+      }
+    },
+    {
+      "name": "start_work",
+      "description": "Open a work in progress and carry it out in the background, so the owner does not wait in the chat. Open one when the request needs several specialists or several domains, or has to wait for something (a payment, a reply); a small request you answer in this turn, without a work. 'title' is short; 'request' is the whole request restated, with everything the run needs; 'doneWhen' says when it is finished; 'steps' are the labels of the steps you plan. After the call, say in one sentence that you are taking care of it, and end the turn.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "request": {
+            "type": "string"
+          },
+          "doneWhen": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "request",
+          "doneWhen",
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "update_work",
+      "description": "Keep the work you are running up to date; the owner sees it. 'now' is one sentence on what you are doing; 'steps' replaces the whole list; 'waitingFor' and 'nextCheck' (ISO date and time) say what you wait for and when you will look again. Only inside a work.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "label",
+                "done"
+              ]
+            }
+          },
+          "waitingFor": {
+            "type": "string"
+          },
+          "nextCheck": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     },
     {
@@ -2458,6 +2662,74 @@
         "required": [
           "text"
         ]
+      }
+    },
+    {
+      "name": "start_work",
+      "description": "Open a work in progress and carry it out in the background, so the owner does not wait in the chat. Open one when the request needs several specialists or several domains, or has to wait for something (a payment, a reply); a small request you answer in this turn, without a work. 'title' is short; 'request' is the whole request restated, with everything the run needs; 'doneWhen' says when it is finished; 'steps' are the labels of the steps you plan. After the call, say in one sentence that you are taking care of it, and end the turn.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "request": {
+            "type": "string"
+          },
+          "doneWhen": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "request",
+          "doneWhen",
+          "steps"
+        ]
+      }
+    },
+    {
+      "name": "update_work",
+      "description": "Keep the work you are running up to date; the owner sees it. 'now' is one sentence on what you are doing; 'steps' replaces the whole list; 'waitingFor' and 'nextCheck' (ISO date and time) say what you wait for and when you will look again. Only inside a work.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "label",
+                "done"
+              ]
+            }
+          },
+          "waitingFor": {
+            "type": "string"
+          },
+          "nextCheck": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     },
     {

@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from app.agents.tool import delegate_offered, delegate_tool_definition, handle_delegate_tool
 from app.coach_method import GET_COACH_METHOD_TOOL, handle_get_coach_method
 from app.domain.bilan.consigne import BILAN_CONSIGNE_TOOL, handle_add_bilan_consigne
+from app.domain.work.tools import START_WORK_TOOL, UPDATE_WORK_TOOL, handle_start_work, handle_update_work
 from app.instruction_tools import (
     INSTRUCTION_TOOLS,
     handle_add_instruction,
@@ -65,6 +66,13 @@ async def _send_voice_message(arguments: dict, ctx: ToolCallContext) -> str:
     return await handle_send_voice_message(arguments, ctx.user_id, ctx.context_id)
 
 
+async def _start_work(arguments: dict, ctx: ToolCallContext) -> str:
+    # Imported here: the runner drives the gateway, which the container builds from this registry.
+    from app.background.work_runner import work_runner
+
+    return await handle_start_work(arguments, ctx, launch=work_runner.start)
+
+
 def build_native_registry() -> NativeToolRegistry:
     registry = NativeToolRegistry()
 
@@ -99,6 +107,7 @@ def build_native_registry() -> NativeToolRegistry:
     add([ASK_OWNER_TOOL], {"ask_owner": _ask_owner})
     # Offered even when the bucket is off: the model then hears why it cannot send one (MAG-685).
     add([SEND_VOICE_MESSAGE_TOOL], {"send_voice_message": _send_voice_message})
+    add([START_WORK_TOOL, UPDATE_WORK_TOOL], {"start_work": _start_work, "update_work": handle_update_work})
     registry.register(
         NativeTool(definition=delegate_tool_definition, handler=handle_delegate_tool, offered=delegate_offered)
     )

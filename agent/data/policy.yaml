@@ -31,6 +31,14 @@ rules:
   - tools: ["memory_write_fiche", "memory_log_miss"]
     mode: deny
 
+  # A work in progress is opened from a chat turn only (MAG-1081): never by a proaction, a
+  # sub-agent, a peer, nor by a work itself.
+  - tools: ["start_work"]
+    sources: ["chat", "chat_stream"]
+    mode: allow
+  - tools: ["start_work"]
+    mode: deny
+
   # Maggie's own notes: hers to correct, or she would ask permission to forget
   # a thing she herself got wrong. Her memory has no delete tool at all (MAG-17).
   - tools: ["delete_instruction"]
