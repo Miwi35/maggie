@@ -231,6 +231,32 @@ def pending_db():
 
 
 @pytest.fixture()
+def work_db():
+    """In-memory database behind the work repository (real queries), the Mercure publication mocked (MAG-1081)."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app.db.work_model import Work
+    from app.domain.work.service import work_service
+
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    Work.__table__.create(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+
+    def open_session():
+        return _SyncSessionAsAsync(factory())
+
+    published = AsyncMock()
+    with (
+        patch("app.db.work_repository.agent_session", open_session),
+        patch.object(work_service.publisher, "publish", new=published),
+    ):
+        yield PendingDb(session=open_session, published=published)
+    engine.dispose()
+
+
+@pytest.fixture()
 def agent_db(tmp_path):
     """In-memory database behind the memory, instruction, skill and rule version repositories (real queries, no mocks).
     The skills' files go to a folder of the test, with no bucket."""

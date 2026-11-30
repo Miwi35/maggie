@@ -6,5 +6,6 @@
     "skills": "/skills/{userId}",
     "approvals": "/approvals/{userId}",
     "memory": "/memory/{userId}",
-    "chat-read": "/chat-read/{userId}"
+    "chat-read": "/chat-read/{userId}",
+    "work": "/work/{userId}"
 }
