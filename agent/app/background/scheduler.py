@@ -36,7 +36,6 @@ EXECUTION_INTERVAL = 60  # seconds
 ENCODING_PAGE = 20  # threads looked at per query by the encoding pass
 ENCODING_MAX_PAGES = 50  # pages per cycle: what is left is found again at the next one
 PLANNING_REFRESH = 900  # seconds: how often new users and changed timezones are picked up
-JOURNAL_PURGE_INTERVAL = 6 * 3600  # seconds: the journal keeps days, a few hours late is nothing
 PLANNING_AGENDA_TIMEOUT = 5.0  # seconds: reading the day's events for the recall; past it, planning goes on without
 
 
@@ -414,26 +413,6 @@ async def _voice_message_purge_loop() -> None:
         await asyncio.sleep(settings.voice_message_purge_interval_hours * 3600)
 
 
-async def purge_journal(now: datetime | None = None) -> int:
-    """Take away the journal's runs older than the retention (MAG-688); how many went."""
-    before = (now or _utcnow()) - timedelta(days=settings.proaction_journal_retention_days)
-    purged = await journal_repo.purge(before)
-    if purged:
-        logger.info(f"Journal purge: {purged} run(s) removed")
-    return purged
-
-
-async def _journal_purge_loop() -> None:
-    """Every few hours, take away the journal's runs past the retention. First pass at boot."""
-    while True:
-        try:
-            await purge_journal()
-        except Exception as e:
-            logger.error(f"Journal purge loop error: {e}")
-
-        await asyncio.sleep(JOURNAL_PURGE_INTERVAL)
-
-
 async def start_scheduler() -> None:
     """Start the scheduler loops as background tasks."""
     _tasks.append(asyncio.create_task(_execution_loop()))
@@ -443,5 +422,4 @@ async def start_scheduler() -> None:
     _tasks.append(asyncio.create_task(_memory_encoding_loop()))
     _tasks.append(asyncio.create_task(_memory_night_loop()))
     _tasks.append(asyncio.create_task(_voice_message_purge_loop()))
-    _tasks.append(asyncio.create_task(_journal_purge_loop()))
     logger.info("Proaction scheduler started")

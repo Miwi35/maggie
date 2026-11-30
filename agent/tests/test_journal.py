@@ -247,17 +247,24 @@ class TestJournalRoutes:
         assert _client().get("/journal?days=0").status_code == 422
 
 
-class TestPurge:
-    async def test_runs_past_the_retention_go_and_the_others_stay(self, journal_db, monkeypatch):
-        monkeypatch.setattr(scheduler.settings, "proaction_journal_retention_days", 30)
-        now = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
-        await journal_repo.record_planning("user-1", "2026-09-01", now - timedelta(days=31), 0, result={})
-        await journal_repo.record_planning("user-1", "2026-10-28", now - timedelta(days=1), 0, result={})
+class TestKeptWithoutLimit:
+    """The journal is never purged by age (MAG-1084): the owner watches how Maggie's behaviour changes."""
 
-        assert await scheduler.purge_journal(now) == 1
+    async def test_a_year_old_run_is_still_in_the_journal(self, journal_db):
+        await journal_repo.record_planning("user-1", "2025-12-01", datetime.now(UTC) - timedelta(days=365), 0, result={})
+        await journal_repo.record_chat(
+            "user-1", "old", "2025-12-01", datetime.now(UTC) - timedelta(days=365), 10, calls=[], response="ok",
+            usage={}, model="m",
+        )
 
-        [kept] = await journal_repo.find_by_user("user-1", now - timedelta(days=366))
-        assert kept.day == "2026-10-28"
+        assert len(_client().get("/journal?days=366").json()) == 1
+        with patch("app.api.activity_routes.message_repo.find_by_ids", AsyncMock(return_value={})):
+            assert len(_client().get("/activity?days=366").json()["entries"]) == 2
+
+    def test_there_is_no_retention_to_set_nor_purge_to_run(self):
+        assert not hasattr(settings, "proaction_journal_retention_days")
+        assert not hasattr(journal_repo, "purge")
+        assert not hasattr(scheduler, "purge_journal")
 
 
 class TestTheTraceOfEachRun:
@@ -315,16 +322,3 @@ class TestTheTraceOfEachRun:
         listed = _client().get("/journal").json()
 
         assert [entry["kind"] for entry in listed] == ["planning"]
-
-    async def test_the_purge_also_removes_old_chat_turns(self, journal_db, monkeypatch):
-        monkeypatch.setattr(scheduler.settings, "proaction_journal_retention_days", 30)
-        now = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
-        for started, message_id in ((now - timedelta(days=31), "old"), (now - timedelta(days=1), "new")):
-            await journal_repo.record_chat(
-                "user-1", message_id, "2026-10-28", started, 10, calls=[], response="ok", usage={}, model="m"
-            )
-
-        assert await scheduler.purge_journal(now) == 1
-
-        [kept] = await journal_repo.find_by_user("user-1", now - timedelta(days=366))
-        assert kept.message_id == "new"
