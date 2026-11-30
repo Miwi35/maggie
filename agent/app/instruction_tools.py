@@ -4,6 +4,7 @@ from app.db.instruction_model import InstructionKind
 from app.db.instruction_repository import instruction_repo
 from app.db.rule_version_model import AUTHOR_MAGGIE
 from app.domain.instructions.service import instruction_service
+from app.skills.index import skill_index
 
 # Declared on the schemas so the model picks from the enum instead of inventing a kind.
 INSTRUCTION_KINDS = [kind.value for kind in InstructionKind]
@@ -14,7 +15,7 @@ INSTRUCTION_TOOLS = [
         "name": "add_instruction",
         "description": (
             "Store a standing directive: a rule from the owner that lasts beyond this reply. "
-            "Two kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition "
+            "Three kinds, and the kind decides who reads it: 'planning' (a moment that comes back under a condition "
             "— the agenda, certain days —, hours not to disturb him) is read by her daily planning, which "
             "schedules the runs; 'behavior' (tone, register, length) is injected into every reply. "
             "'planning' is for when MAGGIE acts on her own under a condition; something Maggie does again with no "
@@ -22,6 +23,8 @@ INSTRUCTION_TOOLS = [
             "comes back is a task (create_task with rrule), not a directive. "
             "A way to carry out a kind of request is a skill (create_skill), a fact about him or the people "
             "around him a fiche (memory_write_fiche), one run at a set time schedule_proaction. "
+            "'skill': a preference of the owner about a skill shipped with Maggie (list_skills: shipped), added "
+            "below its text when it is loaded; the shipped text itself never changes. "
             "A request for this reply only needs no directive. "
             "Before: list_instructions; a directive that says the same is not added twice."
         ),
@@ -37,8 +40,13 @@ INSTRUCTION_TOOLS = [
                     "enum": INSTRUCTION_KINDS,
                     "description": (
                         "'planning' for a scheduling/notification rule, "
-                        "'behavior' for a preference about tone, style or length"
+                        "'behavior' for a preference about tone, style or length, "
+                        "'skill' for a preference about a shipped skill"
                     ),
+                },
+                "skill": {
+                    "type": "string",
+                    "description": "Name of a skill shipped with Maggie, for kind 'skill'",
                 },
             },
             "required": ["content", "kind"],
@@ -104,7 +112,13 @@ async def handle_add_instruction(arguments: dict, user_id: str) -> str:
     kind = _parse_instruction_kind(arguments.get("kind"))
     if kind is None:
         return json.dumps({"error": f"'kind' must be one of {INSTRUCTION_KINDS}"})
-    instruction = await instruction_service.store(user_id, content, kind=kind, author=AUTHOR_MAGGIE)
+    skill = None
+    if kind == InstructionKind.SKILL:
+        shipped = sorted(entry.name for entry in skill_index.list_all() if entry.shipped)
+        skill = str(arguments.get("skill") or "").strip()
+        if skill not in shipped:
+            return json.dumps({"error": f"kind 'skill' needs 'skill', the name of a shipped skill: one of {shipped}"})
+    instruction = await instruction_service.store(user_id, content, kind=kind, skill=skill, author=AUTHOR_MAGGIE)
     return json.dumps(instruction.to_dict())
 
 
