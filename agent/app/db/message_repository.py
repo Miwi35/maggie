@@ -167,6 +167,16 @@ class MessageRepository:
             result = await session.execute(select(Message).where(Message.id == message_id))
             return result.scalar_one_or_none()
 
+    async def find_by_ids(self, user_id: str, message_ids: list[str]) -> dict[str, Message]:
+        """The user's messages among `message_ids`, by id; the others' and the missing ones are left out."""
+        if not message_ids:
+            return {}
+        async with agent_session() as session:
+            result = await session.execute(
+                select(Message).where(Message.user_id == user_id, Message.id.in_(message_ids))
+            )
+            return {message.id: message for message in result.scalars().all()}
+
     async def drop_audio_before(self, before: datetime) -> int:
         """Take the audio attachment off the voice messages older than `before` (MAG-685 retention).
 
