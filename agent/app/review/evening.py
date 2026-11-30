@@ -158,7 +158,8 @@ async def judge_turn(client, user_id: str, context: dict) -> dict | None:
     except ValueError:
         answer = None
     if not valid_answer(answer):
-        logger.warning("Evening review of %s: an answer out of contract, the turn waits: %.200s", user_id, text)
+        # The answer itself is not logged: it can quote the owner's words.
+        logger.warning("Evening review of %s: an answer out of contract, the turn waits", user_id)
         return None
     return answer
 
