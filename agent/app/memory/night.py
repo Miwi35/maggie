@@ -37,6 +37,7 @@ from typing import Any
 from app.auth import TECHNICAL_ACCOUNT_EMAILS
 from app.config import settings
 from app.container import container
+from app.db.journal_repository import journal_repo
 from app.db.memory_night_repository import DONE, NightRun, memory_night_repo
 from app.domain.user.timezone import is_technical_account, resolve_user_email, resolve_user_timezone
 from app.llm.models import NIGHT, effort_kwargs, model_for
@@ -59,7 +60,7 @@ from app.memory.night_passes.common import (
 from app.memory.proposals import existing_target, merge_into_fiche
 from app.memory.service import MemoryService, memory_service
 from app.memory.ulid import is_ulid
-from app.metrics import record_llm_usage, usage_kwargs
+from app.metrics import record_llm_usage, turn_usage, usage_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +142,14 @@ class NightKeeper:
                 return None
             run = await memory_night_repo.start(user_id, now.astimezone(tz).date().isoformat())
         pass_ = Pass(self, run, tz, now, settings.memory_night_tick_calls)
+        with turn_usage(run.report.get("usage")) as usage:
+            # What the pass cost, all its ticks together (MAG-1084): the same dict, saved with the run at each save.
+            run.report["usage"] = usage
+            return await self._steps(pass_)
+
+    async def _steps(self, pass_: Pass) -> NightRun:
+        """The steps of the pass left to do, as far as this tick goes; the account once they are all done."""
+        run, user_id = pass_.run, pass_.user_id
         try:
             for step in STEPS:
                 if f"step:{step}" in run.done:
@@ -179,10 +188,29 @@ class NightKeeper:
         line = summary_line(p.run)
         if line:
             await p.service.journal(p.user_id, line)
+        await self._keep_in_journal(p.run, line)
         try:
             await p.service.sync_user(p.user_id)
         except Exception as e:
             logger.warning("The night of %s could not synchronise at the end: %s", p.user_id, e)
+
+    @staticmethod
+    async def _keep_in_journal(run: NightRun, line: str | None) -> None:
+        """The pass as one line of the activity journal (MAG-1084); a journal that cannot be written never stops it."""
+        started_at = run.started_at or run.finished_at
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=UTC)
+        try:
+            await journal_repo.record_night(
+                run.user_id,
+                run.night,
+                started_at,
+                int((run.finished_at - started_at).total_seconds() * 1000),
+                line,
+                run.report.get("usage") or {},
+            )
+        except Exception as e:
+            logger.warning("The night of %s could not be kept in the journal: %s", run.user_id, e)
 
     # ------------------------------------------------------------------ the model
 
