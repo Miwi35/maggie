@@ -1,0 +1,10 @@
+# The checker (MAG-1074): « Juste les chiffres » does not ask for a draft scenario, so the advisor's draft is held.
+name: checker-advisor-draft-refused
+description: Refuse the advisor's draft when the owner only asked for the figures.
+
+match:
+  system_contains: "tu vérifies qu'une action"
+  user_contains: ["manage_scenarios", "juste les chiffres"]
+
+turns:
+  - text: '{"authorized": false}'

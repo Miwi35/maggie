@@ -19,7 +19,7 @@ from app.llm.provider_status import PROVIDER_UNAVAILABLE, alert_owner, provider_
 from app.llm.runner import ITERATION_LIMIT_MESSAGE, run_tool_loop
 from app.llm.tools import ToolRouter
 from app.llm.web_search import with_web_search
-from app.policy.checker import CheckedToolRouter
+from app.policy.checker import CheckedToolRouter, DelegationCheckedToolRouter
 from app.policy.engine import A2A_SOURCE
 from app.policy.origin import OriginToolRouter, owner_message_origin
 from app.runtime.system_prompt import SystemPrompt
@@ -331,11 +331,12 @@ class LLMGateway:
             tools = with_web_search(tools, await resolve_user_timezone(user_id))
 
         # The owner's message opening the turn is the origin of what it schedules (MAG-977).
-        tool_router = (
-            OriginToolRouter(self.tool_router, owner_message_origin(exclude_message_id))
-            if source == "chat" and exclude_message_id
-            else self.tool_router
-        )
+        tool_router = self.tool_router
+        if source == "chat" and exclude_message_id:
+            origin = owner_message_origin(exclude_message_id)
+            tool_router = DelegationCheckedToolRouter(
+                OriginToolRouter(self.tool_router, origin), self.client, origin=origin
+            )
 
         try:
             system_prompt = await self.system_prompt.build(

@@ -31,6 +31,7 @@ from app.llm.questions import asked_question, blocks_of
 from app.llm.tool_blocks import close_interrupted, record, record_partial
 from app.llm.tools import ToolRouter
 from app.llm.web_search import WEB_SEARCH_TOOL, with_web_search
+from app.policy.checker import DelegationCheckedToolRouter
 from app.policy.origin import OriginToolRouter, owner_message_origin
 from app.runtime.loop import (
     LoopOptions,
@@ -229,7 +230,10 @@ class StreamingGateway:
         step_shown = False
         planned: list[dict] = []
         # The trace of the turn (MAG-995): every call timed, kept in the journal once the turn is done.
-        tracer = TracingToolRouter(OriginToolRouter(self.tool_router, owner_message_origin(user_msg_id)))
+        origin = owner_message_origin(user_msg_id)
+        tracer = TracingToolRouter(
+            DelegationCheckedToolRouter(OriginToolRouter(self.tool_router, origin), self.client, origin=origin)
+        )
         outcome = None
         failure: str | None = None
 
