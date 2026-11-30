@@ -38,7 +38,21 @@ class IngredientSheetTest {
         assertEquals(50f, pieceStep(40f, 1))
         assertEquals(10f, pieceStep(20f, -1))
         assertEquals(10f, pieceStep(10f, -1))
-        assertEquals(110f, pieceStep(null, 1))
+    }
+
+    @Test
+    fun `first step from an unknown weight lands on 100`() {
+        assertEquals(100f, pieceStep(null, 1))
+        assertEquals(100f, pieceStep(null, -1))
+        assertEquals(110f, pieceStep(pieceStep(null, 1), 1))
+    }
+
+    @Test
+    fun `patch omits piece weight left unknown`() {
+        val sansPoids = abricot.copy(pieceWeightGrams = null)
+        val draft = IngredientDraft.from(sansPoids).copy(name = "Abricot sec")
+
+        assertEquals(setOf("name"), ingredientPatch(sansPoids, draft).keys)
     }
 
     @Test

@@ -367,7 +367,6 @@ private fun ChoiceLine(text: String, onClick: () -> Unit) {
 @Composable
 private fun PieceWeightRow(grams: Float?, onChange: (Int) -> Unit) {
     val surface = maggieSurface()
-    val shown = (grams ?: DEFAULT_PIECE_GRAMS).roundToInt()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -379,7 +378,11 @@ private fun PieceWeightRow(grams: Float?, onChange: (Int) -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text("Poids par pièce", fontSize = 12.sp, color = surface.textMuted)
-            Text("1 pièce ≈ $shown g", fontSize = 15.sp)
+            if (grams == null) {
+                Text("Non renseigné", fontSize = 15.sp, color = surface.textMuted)
+            } else {
+                Text("1 pièce ≈ ${grams.roundToInt()} g", fontSize = 15.sp)
+            }
         }
         StepButton(Icons.Default.Remove, "10 g de moins", UiTags.INGREDIENT_SHEET_PIECE_MINUS) { onChange(-1) }
         StepButton(Icons.Default.Add, "10 g de plus", UiTags.INGREDIENT_SHEET_PIECE_PLUS, Modifier.padding(start = 8.dp)) { onChange(1) }
