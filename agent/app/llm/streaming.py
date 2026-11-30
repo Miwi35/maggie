@@ -428,7 +428,8 @@ class StreamingGateway:
                 error=failure,
                 run_id=tracer.turn_id,
                 versions=versions,
-                usage_by_model=current_turn_usage(),
+                # As it stands now: a task the turn started may still count afterwards, never in this line.
+                usage_by_model={model: dict(kept) for model, kept in (current_turn_usage() or {}).items()},
             )
         )
 

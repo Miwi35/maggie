@@ -1015,6 +1015,17 @@ class TestBoundedAndResumable:
         assert (kept["input"], kept["output"]) == (100 * model.calls, 50 * model.calls), "every tick counted"
         assert kept["costUsd"] > 0
 
+    async def test_a_journal_that_cannot_be_written_never_stops_the_night(self, env, chat_db):
+        from app.db.journal_repository import journal_repo
+
+        await self.three(chat_db, env)
+        journal_repo.record_night.side_effect = RuntimeError("journal down")
+
+        run_ = await run(keeper(env, NightModel()))
+
+        assert run_.status == "done"
+        journal_repo.record_night.assert_awaited_once()
+
     async def test_the_pass_ends_incomplete_when_it_spends_its_calls_and_says_so(self, env, chat_db, monkeypatch):
         await self.three(chat_db, env)
         monkeypatch.setattr(settings, "memory_night_max_calls", 2)

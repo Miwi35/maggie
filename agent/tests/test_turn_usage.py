@@ -95,3 +95,39 @@ class TestAChatTurnKeepsItsCost:
         assert usage[HAIKU]["input"] == 800, "two calls of the checker"
         assert usage[model_for(CHAT)]["input"] == 30, "the three steps of the turn's own model"
         assert current_turn_usage() is None
+
+
+class TestAProactionOrAPlanningKeepsItsCost:
+    async def test_the_proaction_gateway_hands_over_the_usage_of_every_model(self):
+        from tests.test_proaction_origin import Run
+
+        async def loop(*_a, **_k):
+            _call(SONNET, 500, 50)
+            _call(HAIKU, 200, 20)  # the checker, inside the run
+            return {"response": "ok", "tool_calls": []}
+
+        gateway = Run().gateway()
+        with (
+            patch("app.llm.gateway.run_tool_loop", new=loop),
+            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_service", contexts),
+            patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
+        ):
+            contexts.find_active = AsyncMock(return_value=[])
+            result = await gateway.proaction("Fais le digest.", "user-1", silent=True)
+
+        assert {model: kept["input"] for model, kept in result["usage_by_model"].items()} == {SONNET: 500, HAIKU: 200}
+        assert current_turn_usage() is None
+
+    async def test_a_planning_and_a_proaction_keep_it_in_the_journal(self, journal_db):
+        from tests.test_journal import PLANNING_RESULT, _execute, _gateway
+
+        from app.background import scheduler
+
+        usage = {HAIKU: {"input": 200, "output": 20, "cacheRead": 0, "cacheWrite": 0, "costUsd": 0.0003}}
+        await scheduler.generate_proactions(_gateway(PLANNING_RESULT | {"usage_by_model": usage}), "user-1")
+        await _execute({"response": "Voici ton digest.", "tool_calls": [], "usage_by_model": usage})
+
+        runs = await journal_repo.find_by_user("user-1", datetime.now(UTC) - timedelta(days=1))
+        assert sorted(run.kind for run in runs) == ["planning", "proaction"]
+        assert all(run.usage_by_model == usage for run in runs)
