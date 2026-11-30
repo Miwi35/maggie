@@ -22,6 +22,7 @@ from app.memory.bucket import BucketError, FakeBucket
 from app.memory.night import memory_night
 from app.memory.service import memory_service
 from app.providers.fake_llm import images_received, reset_images_received
+from app.review.evening import evening_review
 from app.skills.store import skill_files
 from app.tts.synthesis import fake_synthesis_requests, reset_fake_synthesis_requests
 
@@ -226,6 +227,15 @@ async def memory_night_run(user_id: MemoryUser) -> dict[str, object]:
     if run is None:
         return {"status": "none"}
     return {"status": run.status, "night": run.night, "calls": run.calls, "report": run.report}
+
+
+@router.post("/review/{user_id}")
+async def evening_review_run(user_id: MemoryUser) -> dict[str, object]:
+    """Run one user's evening review now, whatever the hour (MAG-1090): the tagged runs it filed."""
+    done = await evening_review.run(user_id, force=True)
+    if done is None:
+        return {"status": "none", "reviewed": 0, "misses": 0, "runs": []}
+    return {"status": "done", **done}
 
 
 @router.post("/memory/{user_id}/write")

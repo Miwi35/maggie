@@ -37,6 +37,7 @@ from app.db.provider_state_model import ProviderState  # noqa: F401 — register
 from app.db.rule_version_model import RuleVersion  # noqa: F401 — register model with AgentBase before create_all
 from app.db.skill_model import Skill  # noqa: F401 — register model with AgentBase before create_all
 from app.db.style_proposal_model import StyleProposal  # noqa: F401 — register model with AgentBase before create_all
+from app.db.turn_review_model import TurnReview, TurnType  # noqa: F401 — register models before create_all
 from app.db.user_setting_model import UserSetting  # noqa: F401 — register model with AgentBase before create_all
 from app.e2e_coverage import setup_journey_coverage
 from app.error_tracking import init_error_tracking

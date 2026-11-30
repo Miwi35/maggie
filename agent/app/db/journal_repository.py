@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.db.agent_engine import agent_session
-from app.db.journal_model import CHAT, COMPLETED, FAILED, NIGHT, PLANNING, PROACTION, JournalRun
+from app.db.journal_model import CHAT, COMPLETED, FAILED, NIGHT, PLANNING, PROACTION, REVIEW, JournalRun
 from app.redaction import redact, redact_event
 
 RESULT_MAX_CHARS = 2000  # a tool result is kept this long: enough to read the error or the first items
@@ -267,6 +267,32 @@ class JournalRepository:
             JournalRun(
                 user_id=user_id,
                 kind=NIGHT,
+                status=COMPLETED,
+                day=day,
+                started_at=started_at,
+                duration_ms=duration_ms,
+                summary=summary,
+                input_tokens=sum(int(kept.get("input", 0)) for kept in (usage_by_model or {}).values()),
+                output_tokens=sum(int(kept.get("output", 0)) for kept in (usage_by_model or {}).values()),
+                release=_release(),
+                usage_by_model=usage_by_model,
+            )
+        )
+
+    async def record_review(
+        self,
+        user_id: str,
+        day: str,
+        started_at: datetime,
+        duration_ms: int,
+        summary: str,
+        usage_by_model: dict | None,
+    ) -> JournalRun:
+        """Keep one evening review (MAG-1090): « n tours relus · m ratés », and what its calls to the judge cost."""
+        return await self._store(
+            JournalRun(
+                user_id=user_id,
+                kind=REVIEW,
                 status=COMPLETED,
                 day=day,
                 started_at=started_at,

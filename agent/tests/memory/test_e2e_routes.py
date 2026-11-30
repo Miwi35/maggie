@@ -17,6 +17,7 @@ ROUTES = [
     ("post", f"/e2e/memory/{USER_A}/sync"),
     ("get", f"/e2e/memory/{USER_A}/search?q=x"),
     ("post", f"/e2e/memory/{USER_A}/night"),
+    ("post", f"/e2e/review/{USER_A}"),
     ("put", f"/e2e/memory/bucket/{USER_A}/x.md"),
     ("put", "/e2e/memory/outage"),
 ]
@@ -150,3 +151,27 @@ def test_the_night_route_says_so_when_there_is_nothing_to_run(client, monkeypatc
     monkeypatch.setattr("app.api.e2e_routes.memory_night", SimpleNamespace(run=AsyncMock(return_value=None)))
 
     assert client.post(f"/e2e/memory/{USER_A}/night", headers=HEADERS).json() == {"status": "none"}
+
+
+def test_the_review_route_of_a_user_id_that_is_not_one_is_a_400(client):
+    assert client.post("/e2e/review/pas-un-id", headers=HEADERS).status_code == 400
+
+
+def test_the_review_route_runs_the_review_now_and_returns_the_tagged_runs(client, monkeypatch):
+    """MAG-1090: whatever the hour, the evening review of one user, and the runs it filed."""
+    done = {"reviewed": 1, "misses": 0, "runs": [{"turnId": "t1", "type": "créer un événement"}]}
+    review = AsyncMock(return_value=done)
+    monkeypatch.setattr("app.api.e2e_routes.evening_review", SimpleNamespace(run=review))
+
+    response = client.post(f"/e2e/review/{USER_A}", headers=HEADERS)
+
+    assert response.json() == {"status": "done", **done}
+    assert review.await_args.kwargs == {"force": True}
+
+
+def test_the_review_route_says_so_when_there_is_no_turn_to_read(client, monkeypatch):
+    monkeypatch.setattr("app.api.e2e_routes.evening_review", SimpleNamespace(run=AsyncMock(return_value=None)))
+
+    response = client.post(f"/e2e/review/{USER_A}", headers=HEADERS)
+
+    assert response.json() == {"status": "none", "reviewed": 0, "misses": 0, "runs": []}

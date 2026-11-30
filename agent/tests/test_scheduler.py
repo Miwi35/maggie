@@ -502,12 +502,32 @@ class TestContextLifecycle:
         monkeypatch.setattr(scheduler, "_style_synthesis_loop", lambda: started.append("style") or asyncio.sleep(0))
         monkeypatch.setattr(scheduler, "_memory_encoding_loop", lambda: started.append("encoding") or asyncio.sleep(0))
         monkeypatch.setattr(scheduler, "_memory_night_loop", lambda: started.append("night") or asyncio.sleep(0))
+        monkeypatch.setattr(scheduler, "_evening_review_loop", lambda: started.append("review") or asyncio.sleep(0))
         monkeypatch.setattr(scheduler, "_voice_message_purge_loop", lambda: started.append("voice") or asyncio.sleep(0))
 
         await scheduler.start_scheduler()
 
-        assert started == ["lifecycle", "style", "encoding", "night", "voice"]
-        assert len(scheduler._tasks) == 7
+        assert started == ["lifecycle", "style", "encoding", "night", "review", "voice"]
+        assert len(scheduler._tasks) == 8
+
+    async def test_the_evening_review_loop_is_started(self, monkeypatch):
+        """MAG-1090: the review runs on its own loop, then waits its interval; a failed pass does not stop it."""
+        passes = AsyncMock(side_effect=[RuntimeError("db"), []])
+        sleeps = []
+
+        async def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise asyncio.CancelledError
+
+        monkeypatch.setattr(scheduler.evening_review, "run_all", passes)
+        monkeypatch.setattr(scheduler.asyncio, "sleep", sleep)
+
+        with pytest.raises(asyncio.CancelledError):
+            await scheduler._evening_review_loop()
+
+        assert passes.await_count == 2
+        assert sleeps == [settings.evening_review_interval_seconds] * 2
 
     def test_no_journal_purge_loop_is_started(self):
         """The journal is kept without limit (MAG-1084)."""

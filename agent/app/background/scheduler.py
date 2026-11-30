@@ -28,6 +28,7 @@ from app.llm.style_synthesis import style_synthesizer
 from app.mcp.client import mcp_client
 from app.memory.encoder import memory_encoder
 from app.memory.night import memory_night
+from app.review.evening import evening_review
 from app.tts.voice_message import purge_voice_messages
 
 logger = logging.getLogger(__name__)
@@ -402,6 +403,19 @@ async def _memory_night_loop() -> None:
         await asyncio.sleep(settings.memory_night_interval_seconds)
 
 
+async def _evening_review_loop() -> None:
+    """Every few minutes, look for an evening review to run (MAG-1090). Never on the path of a turn."""
+    while True:
+        try:
+            reviews = await evening_review.run_all()
+            if reviews:
+                logger.info(f"Evening review: {len(reviews)} owner(s) reviewed")
+        except Exception as e:
+            logger.error(f"Evening review loop error: {e}")
+
+        await asyncio.sleep(settings.evening_review_interval_seconds)
+
+
 async def _voice_message_purge_loop() -> None:
     """Every few hours, take away the voice messages' audio older than the retention (MAG-685)."""
     while True:
@@ -421,5 +435,6 @@ async def start_scheduler() -> None:
     _tasks.append(asyncio.create_task(_style_synthesis_loop()))
     _tasks.append(asyncio.create_task(_memory_encoding_loop()))
     _tasks.append(asyncio.create_task(_memory_night_loop()))
+    _tasks.append(asyncio.create_task(_evening_review_loop()))
     _tasks.append(asyncio.create_task(_voice_message_purge_loop()))
     logger.info("Proaction scheduler started")

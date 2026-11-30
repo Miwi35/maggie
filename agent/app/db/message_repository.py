@@ -506,6 +506,24 @@ class MessageRepository:
             )
             return result.scalars().first()
 
+    async def find_next_owner_message(self, message: Message) -> Message | None:
+        """The owner's next message in the same thread after `message`: his correction of the turn (MAG-1090)."""
+        if message.context_id is None:
+            return None
+        async with agent_session() as session:
+            result = await session.execute(
+                select(Message)
+                .where(
+                    Message.user_id == message.user_id,
+                    Message.context_id == message.context_id,
+                    Message.role == "user",
+                    Message.created_at > message.created_at,
+                )
+                .order_by(Message.created_at.asc())
+                .limit(1)
+            )
+            return result.scalars().first()
+
     async def find_before(self, user_id: str, before_id: str, limit: int = 20) -> list[Message]:
         """Load messages older than the given message ID (cursor-based pagination)."""
         async with agent_session() as session:

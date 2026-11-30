@@ -20,6 +20,7 @@ APPROVAL_REPLY = "approval_reply"
 CHECKER = "checker"
 RECALL_PLAN = "recall_plan"
 SKILL_CLEANUP = "skill_cleanup"
+REVIEW = "review"
 
 MODEL_BY_RUN: dict[str, str] = {
     CHAT: "sonnet",  # conversation, interruption, overlay, validated action
@@ -33,6 +34,7 @@ MODEL_BY_RUN: dict[str, str] = {
     CHECKER: "sonnet",  # blocking check of an autonomous write
     RECALL_PLAN: "haiku",  # plan of the recall of a written chat turn
     SKILL_CLEANUP: "haiku",  # second pass on a skill Maggie writes
+    REVIEW: "sonnet",  # evening review, a run of its own, never Maggie's prompt nor the thread
 }
 
 
@@ -49,6 +51,7 @@ EFFORT_BY_RUN: dict[str, str] = {
     CHECKER: "low",
     RECALL_PLAN: "low",
     SKILL_CLEANUP: "low",
+    REVIEW: "high",
 }
 
 # Prefixes of the models that refuse `effort`.
