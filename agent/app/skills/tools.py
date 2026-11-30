@@ -3,6 +3,7 @@ import json
 from app.skills.cleanup import CleanedSkill, clean_skill
 from app.skills.index import LOCKED_SKILL_DETAIL, PassageNotFound, SkillLocked, skill_index
 from app.skills.inventory import INVENTORY_SKILL, build_inventory
+from app.skills.shipped import SHIPPED_SKILL_DETAIL, ShippedSkill
 
 # Skill tools (always available — chat + proaction)
 SKILL_TOOLS = [
@@ -152,6 +153,10 @@ def _locked_skill_result(e: SkillLocked) -> str:
     return json.dumps({"error": "locked", "skill": e.name, "detail": LOCKED_SKILL_DETAIL}, ensure_ascii=False)
 
 
+def _shipped_skill_result(e: ShippedSkill) -> str:
+    return json.dumps({"error": "shipped", "skill": e.name, "detail": SHIPPED_SKILL_DETAIL}, ensure_ascii=False)
+
+
 async def _clean(user_id: str, *, description: str | None, content: str):
     from app.container import container
 
@@ -180,18 +185,24 @@ async def handle_create_skill(arguments: dict, user_id: str) -> str:
         return json.dumps({"error": "'tags' must be a list of strings"})
     if name == INVENTORY_SKILL:
         return json.dumps({"error": "'inventaire' is reserved: the generated inventory, read with get_skill"})
+    if skill_index.is_shipped(name):
+        return _shipped_skill_result(ShippedSkill(name))
     cleaned = await _clean(user_id, description=description, content=content)
     try:
         entry = await skill_index.create(name, cleaned.description, tags, cleaned.content, user_id)
     except SkillLocked as e:
         return _locked_skill_result(e)
+    except ShippedSkill as e:
+        return _shipped_skill_result(e)
     return _skill_result(entry, cleaned)
 
 
 async def handle_list_skills(arguments: dict, user_id: str) -> str:
     await skill_index.refresh()
     entries = skill_index.list_all()
-    return json.dumps([{"name": e.name, "description": e.description, "tags": e.tags} for e in entries])
+    return json.dumps(
+        [{"name": e.name, "description": e.description, "tags": e.tags, "shipped": e.shipped} for e in entries]
+    )
 
 
 async def handle_get_skill(arguments: dict, user_id: str, source: str = "chat") -> str:
@@ -204,7 +215,7 @@ async def handle_get_skill(arguments: dict, user_id: str, source: str = "chat") 
         await skill_index.refresh()
         tools = await container.tool_router.get_tool_definitions(source=source)
         return json.dumps({"name": name, "content": build_inventory(tools, skill_index.list_all())}, ensure_ascii=False)
-    content = await skill_index.get(name)
+    content = await skill_index.get(name, user_id)
     if content is None:
         return json.dumps({"error": f"Skill '{name}' not found"})
     return json.dumps({"name": name, "content": content})
@@ -216,6 +227,8 @@ async def handle_update_skill(arguments: dict, user_id: str) -> str:
         return json.dumps({"error": "'name' is required"})
     if arguments.get("tags") is not None and not isinstance(arguments["tags"], list):
         return json.dumps({"error": "'tags' must be a list of strings"})
+    if skill_index.is_shipped(name):
+        return _shipped_skill_result(ShippedSkill(name))
     description = arguments.get("description")
     content = arguments.get("content")
     cleaned = CleanedSkill(description, content or "", False)
@@ -234,6 +247,8 @@ async def handle_update_skill(arguments: dict, user_id: str) -> str:
         )
     except SkillLocked as e:
         return _locked_skill_result(e)
+    except ShippedSkill as e:
+        return _shipped_skill_result(e)
     if entry is None:
         return json.dumps({"error": f"Skill '{name}' not found"})
     return _skill_result(entry, cleaned)
@@ -243,7 +258,10 @@ async def handle_delete_skill(arguments: dict, user_id: str) -> str:
     name = arguments.get("name", "")
     if not name:
         return json.dumps({"error": "'name' is required"})
-    deleted = await skill_index.delete(name, user_id=user_id)
+    try:
+        deleted = await skill_index.delete(name, user_id=user_id)
+    except ShippedSkill as e:
+        return _shipped_skill_result(e)
     if not deleted:
         return json.dumps({"error": f"Skill '{name}' not found"})
     return json.dumps({"deleted": True, "name": name})
@@ -255,11 +273,15 @@ async def handle_patch_skill(arguments: dict, user_id: str) -> str:
     new_text = arguments.get("new_text")
     if not name or not isinstance(old_text, str) or not old_text or not isinstance(new_text, str):
         return json.dumps({"error": "'name', 'old_text' and 'new_text' are required"})
+    if skill_index.is_shipped(name):
+        return _shipped_skill_result(ShippedSkill(name))
     cleaned = await _clean(user_id, description=None, content=new_text) if new_text.strip() else None
     try:
         entry = await skill_index.patch(name, old_text, cleaned.content if cleaned else new_text, user_id)
     except SkillLocked as e:
         return _locked_skill_result(e)
+    except ShippedSkill as e:
+        return _shipped_skill_result(e)
     except PassageNotFound as e:
         return json.dumps({"error": "old_text must appear exactly once in the skill", "found": e.count})
     if entry is None:

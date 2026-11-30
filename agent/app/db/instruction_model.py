@@ -15,10 +15,13 @@ class InstructionKind(enum.StrEnum):
     `BEHAVIOR` says *how* she answers (« tutoie-moi », « moins d'emojis ») and is read
     on every turn, from the system prompt — a preference nobody injects is a preference
     the user stated and never saw applied.
+    `SKILL` is a preference about a skill shipped with Maggie (its `skill` column names it), read when that
+    skill is loaded, below its text (MAG-1082).
     """
 
     PLANNING = "planning"
     BEHAVIOR = "behavior"
+    SKILL = "skill"
 
 
 class Instruction(AgentBase):
@@ -46,6 +49,8 @@ class Instruction(AgentBase):
         nullable=False,
         default=InstructionKind.PLANNING,
     )
+    # The shipped skill a `skill` directive is about (MAG-1082); null for the other kinds.
+    skill = Column(String(200), nullable=True)
     # The instruction's active version (MAG-1080), its history in `agent_rule_version`.
     version = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
@@ -62,6 +67,7 @@ class Instruction(AgentBase):
             "userId": self.user_id,
             "content": self.content,
             "kind": InstructionKind(self.kind).value if self.kind else InstructionKind.PLANNING.value,
+            "skill": self.skill,
             "version": int(self.version or 1),
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "updatedAt": self.updated_at.isoformat() if self.updated_at else None,

@@ -32,12 +32,13 @@ class InstructionService:
         content: str,
         kind: InstructionKind = InstructionKind.PLANNING,
         *,
+        skill: str | None = None,
         author: str = AUTHOR_OWNER,
         motivated_by: list[dict] | None = None,
         note: str | None = None,
     ) -> Instruction:
         instruction = await instruction_repo.store(
-            user_id, content, kind=kind, author=author, motivated_by=motivated_by, note=note
+            user_id, content, kind=kind, skill=skill, author=author, motivated_by=motivated_by, note=note
         )
         await self._publish(user_id, instruction.to_dict(), "instruction")
         return instruction
@@ -68,7 +69,9 @@ class InstructionService:
         if instruction is None or target is None:
             raise UnknownVersion(instruction_id)
         snapshot = dict(target.snapshot or {})
-        if version == instruction.version or snapshot == instruction_snapshot(instruction.content, instruction.kind):
+        if version == instruction.version or snapshot == instruction_snapshot(
+            instruction.content, instruction.kind, instruction.skill
+        ):
             raise AlreadyActive(instruction_id)
         reverted = await instruction_repo.update(
             user_id,

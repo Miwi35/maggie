@@ -7,12 +7,12 @@ import yaml
 from zoneinfo import ZoneInfo
 
 from app.skills.document import parse_markdown
-from app.skills.index import BUILTIN_SKILLS_DIR
+from app.skills.shipped import SHIPPED_SKILLS_DIR
 from app.personality.engine import DAYS_FR, TZ_PARIS, PersonalityEngine, current_datetime_line, french_date, last_exchange_line
 
 
 def _skill(name: str) -> str:
-    parsed = parse_markdown(BUILTIN_SKILLS_DIR / f"{name}.md")
+    parsed = parse_markdown(SHIPPED_SKILLS_DIR / f"{name}.md")
     assert parsed is not None
     return parsed[1]
 

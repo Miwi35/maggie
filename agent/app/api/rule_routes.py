@@ -13,6 +13,7 @@ from app.domain.instructions import service as instructions
 from app.domain.instructions.service import instruction_service
 from app.skills import index as skills
 from app.skills.index import skill_index
+from app.skills.shipped import SHIPPED_SKILL_DETAIL, ShippedSkill
 
 router = APIRouter()
 
@@ -59,6 +60,8 @@ async def revert_rule(kind: RuleKind, key: str, data: RevertRequest, user_id: st
         raise HTTPException(status_code=404, detail="Rule or version not found") from e
     except (skills.AlreadyActive, instructions.AlreadyActive) as e:
         raise HTTPException(status_code=409, detail="This version is already the active one") from e
+    except ShippedSkill as e:
+        raise HTTPException(status_code=409, detail=SHIPPED_SKILL_DETAIL) from e
     version = await rule_version_repo.get_version(kind, key, created)
     if version is None:
         raise HTTPException(status_code=404, detail="Rule or version not found")

@@ -27,7 +27,7 @@ class FakeSources:
     async def skills_index(self):
         return "|INDEX"
 
-    def moment_skills(self, moment):
+    async def moment_skills(self, moment, user_id):
         return f"MOMENT {moment}"
 
     async def timezone(self, user_id):

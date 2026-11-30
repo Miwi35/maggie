@@ -94,15 +94,6 @@ class TestSkillVersions:
         assert versions[0].snapshot["content"] == "Un SMS, jamais de push."
         assert (await skill_repo.get(RAPPEL[0])).version == 2
 
-    async def test_a_shipped_skill_is_by_shipped(self, agent_db, tmp_path):
-        shipped = tmp_path / "shipped"
-        shipped.mkdir()
-        (shipped / "digest.md").write_text(render_markdown("digest", "Le digest", [], "Le matin."), encoding="utf-8")
-
-        await _index().seed_builtin(shipped)
-
-        assert [(v.version, v.author) for v in await _versions("digest")] == [(1, "shipped")]
-
     async def test_a_rebuilt_skill_table_keeps_its_version_numbers(self, agent_db):
         index = _index()
         await index.create(*RAPPEL, user_id="u")

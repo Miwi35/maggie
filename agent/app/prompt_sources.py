@@ -15,7 +15,7 @@ from app.llm.directives import behavior_directives_section
 from app.llm.last_exchange import last_exchange_section
 from app.memory.agent_memory import AgentMemory, MemoryBlocks
 from app.personality.engine import PersonalityEngine, current_datetime_line
-from app.skills.index import skill_index
+from app.skills.index import shipped_preferences, skill_index
 
 
 class MaggiePromptSources:
@@ -30,8 +30,8 @@ class MaggiePromptSources:
         await skill_index.refresh()
         return skill_index.get_skills_index()
 
-    def moment_skills(self, moment: str) -> str:
-        return skill_index.skills_for_moment(moment)
+    async def moment_skills(self, moment: str, user_id: str) -> str:
+        return skill_index.skills_for_moment(moment, await shipped_preferences(user_id))
 
     async def timezone(self, user_id: str):
         return await resolve_user_timezone(user_id)

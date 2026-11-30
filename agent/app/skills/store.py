@@ -25,6 +25,7 @@ from app.memory.bucket import Bucket, BucketError
 from app.memory.service import MemoryService, PassReport, memory_service
 from app.metrics import MEMORY_DEGRADED
 from app.skills.document import SkillEntry, parse_markdown, render_markdown
+from app.skills.shipped import SHIPPED_SKILLS_DIR, load_shipped
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +45,12 @@ class SkillFiles(MemoryService):
         *,
         repo: SkillRepository | None = None,
         clock: Callable[[], datetime] | None = None,
+        shipped_dir: Path | None = SHIPPED_SKILLS_DIR,
         **kwargs: Any,
     ) -> None:
         super().__init__(bucket, root, clock=clock, **kwargs)
         self.repo = repo or skill_repo
+        self.shipped_dir = shipped_dir
         self._migrated = False
 
     def _check_scope(self, scope: str) -> str:
@@ -105,6 +108,16 @@ class SkillFiles(MemoryService):
             found[entry.name] = (rel, entry, body)
         return found
 
+    def indexed(self) -> dict[str, tuple[str, SkillEntry, str]]:
+        """The documents the table is built from: a file named like a shipped skill is not one (MAG-1082), the
+        deployed text is."""
+        documents = self.documents()
+        shipped = set(load_shipped(self.shipped_dir)) if self.shipped_dir else set()
+        for name in sorted(shipped & set(documents)):
+            logger.warning("Skill file %s holds the shipped skill %s: left out of the index", documents[name][0], name)
+            del documents[name]
+        return documents
+
     def load(self, name: str) -> tuple[SkillEntry, str] | None:
         found = self.documents().get(name)
         return (found[1], found[2]) if found else None
@@ -139,12 +152,12 @@ class SkillFiles(MemoryService):
     async def _reconcile_index(self, user_id: str, report: PassReport) -> None:
         """Bring the `skill` table in step with the files. Runs after a pass that reached the bucket."""
         async with self._lock(self._index_locks, SCOPE):
-            documents = self.documents()
+            documents = self.indexed()
             rows = {row.name: row for row in await self.repo.list_all()}
             if not documents and rows and await self._first_run():
                 await self._move_table_to_files(list(rows.values()))
                 report.again = True
-                documents = self.documents()
+                documents = self.indexed()
             if documents:
                 await self._mark_migrated()
             pending = await self._pending_names()
@@ -255,7 +268,7 @@ class SkillFiles(MemoryService):
             except BucketError as e:
                 logger.warning("Rebuilding the skills from the local copy: %s", e)
         async with self._lock(self._index_locks, SCOPE):
-            documents = self.documents()
+            documents = self.indexed()
             if not documents:
                 if await self.repo.list_all():
                     logger.critical("Not rebuilding the skills: no file to rebuild them from")

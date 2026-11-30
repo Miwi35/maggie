@@ -9,7 +9,8 @@ logger = logging.getLogger(__name__)
 
 
 async def active_versions(user_id: str) -> dict | None:
-    """{"skills": {name: version}, "instructions": {id: version}}: the skills as the index last loaded them, the
+    """{"skills": {name: version}, "instructions": {id: version}}: the skills as the index last loaded them (a shipped
+    one's version is the fingerprint of its deployed text, MAG-1082), the
     user's instructions as stored. None when they cannot be read: the turn runs on, its row says nothing of them."""
     try:
         instructions = await instruction_repo.find_by_user(user_id)

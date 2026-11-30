@@ -13,8 +13,10 @@ class SkillEntry:
     tags: list[str]
     content: str = field(default="", repr=False, compare=False)
     locked: bool = field(default=False, compare=False)
-    # The active version of the skill (MAG-1080), as the table says.
-    version: int = field(default=1, compare=False)
+    # The active version of the skill (MAG-1080), as the table says; a shipped one's is its fingerprint (MAG-1082).
+    version: int | str = field(default=1, compare=False)
+    # Deployed with the agent, read from its file, never in the table or the bucket (MAG-1082).
+    shipped: bool = field(default=False, compare=False)
 
 
 def render_markdown(name: str, description: str, tags: list[str], content: str, locked: bool = False) -> str:
