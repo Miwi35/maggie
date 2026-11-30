@@ -2,6 +2,7 @@ import json
 
 from app.skills.cleanup import CleanedSkill, clean_skill
 from app.skills.index import LOCKED_SKILL_DETAIL, PassageNotFound, SkillLocked, skill_index
+from app.skills.inventory import INVENTORY_SKILL, build_inventory
 
 # Skill tools (always available — chat + proaction)
 SKILL_TOOLS = [
@@ -177,6 +178,8 @@ async def handle_create_skill(arguments: dict, user_id: str) -> str:
         return json.dumps({"error": "'name' must be 200 characters or fewer"})
     if not isinstance(tags, list):
         return json.dumps({"error": "'tags' must be a list of strings"})
+    if name == INVENTORY_SKILL:
+        return json.dumps({"error": "'inventaire' is reserved: the generated inventory, read with get_skill"})
     cleaned = await _clean(user_id, description=description, content=content)
     try:
         entry = await skill_index.create(name, cleaned.description, tags, cleaned.content, user_id)
@@ -191,10 +194,16 @@ async def handle_list_skills(arguments: dict, user_id: str) -> str:
     return json.dumps([{"name": e.name, "description": e.description, "tags": e.tags} for e in entries])
 
 
-async def handle_get_skill(arguments: dict, user_id: str) -> str:
+async def handle_get_skill(arguments: dict, user_id: str, source: str = "chat") -> str:
     name = arguments.get("name", "")
     if not name:
         return json.dumps({"error": "'name' is required"})
+    if name == INVENTORY_SKILL:
+        from app.container import container
+
+        await skill_index.refresh()
+        tools = await container.tool_router.get_tool_definitions(source=source)
+        return json.dumps({"name": name, "content": build_inventory(tools, skill_index.list_all())}, ensure_ascii=False)
     content = await skill_index.get(name)
     if content is None:
         return json.dumps({"error": f"Skill '{name}' not found"})
