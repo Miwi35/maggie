@@ -1,0 +1,22 @@
+# Named 07x so it is read before 45-grocery-list and 47-meal-plan, which also match the request.
+# A request touching the meals and the groceries (MAG-1081): Maggie opens a work and ends her turn on it;
+# 07w plays the run.
+name: work-meals-open
+description: A complex request opens a work, and the chat turn ends on « je m'en occupe ».
+
+match:
+  user_contains: "dis-moi où c'est le moins cher"
+
+turns:
+  - tools:
+      - name: start_work
+        input:
+          title: "Repas et courses de la semaine"
+          request: "Préparer les repas de la semaine prochaine, faire la liste de courses et trouver le magasin le moins cher."
+          doneWhen: "Les menus, la liste et le magasin le moins cher sont prêts."
+          steps:
+            - "Préparer les menus de la semaine"
+            - "Faire la liste de courses"
+            - "Comparer les magasins"
+            - "Vous faire le point"
+  - text: "Je m'en occupe, monsieur. Je reviens vers vous quand c'est prêt."

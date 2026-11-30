@@ -1,0 +1,17 @@
+# Named 07y so it is read before 07z, whose words the work's request repeats.
+# The run of a work that has to wait for a third party (MAG-1081): it ends `waiting`, and posts nothing.
+name: work-mutuelle-run
+description: The run of the « Remboursement de la mutuelle » work — it waits for the transfer.
+
+match:
+  system_contains: "Tu travailles en tâche de fond"
+  user_contains: ["[Travail en cours]", "Remboursement de la mutuelle"]
+
+turns:
+  - tools:
+      - name: update_work
+        input:
+          now: "J'attends le virement de la mutuelle"
+          waitingFor: "Le virement sur le compte courant"
+          nextCheck: "${tomorrow}T09:00:00"
+  - text: "J'attends le virement ; je revérifie demain à 9 h."

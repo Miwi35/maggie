@@ -451,6 +451,16 @@ web:
     areas: [chat, realtime]
     paths:
       - 'agent/fixtures/fake-llm/07s-steer-sport-evening.yaml'
+  e2e/web/tests/chat-work.spec.ts:
+    areas: [chat, realtime]
+    paths:
+      - 'agent/app/background/work_runner.py'
+      - 'agent/app/domain/work/**'
+      - 'agent/app/api/work_routes.py'
+      - 'agent/fixtures/fake-llm/07w-work-meals-run.yaml'
+      - 'agent/fixtures/fake-llm/07x-work-meals-open.yaml'
+      - 'agent/fixtures/fake-llm/07y-work-mutuelle-run.yaml'
+      - 'agent/fixtures/fake-llm/07z-work-mutuelle-open.yaml'
   e2e/web/tests/chat-voice-message.spec.ts:
     areas: [chat, realtime]
     paths:
