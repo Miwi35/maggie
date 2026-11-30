@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/index.js'
-import { calledTools } from '../helpers/agui.js'
+import { calledTools, toolResults } from '../helpers/agui.js'
 import { ChatPanel } from '../pages/ChatPanel.js'
 import { FinanceProjectsPage } from '../pages/FinanceProjectsPage.js'
 
@@ -59,5 +59,38 @@ test('a trajectory question files an advisor draft, never current, that the user
 
   await card.getByRole('button', { name: 'Ignorer' }).click()
   await expect(card).toHaveCount(0)
+  expect(await advisorDrafts()).toHaveLength(0)
+})
+
+test.afterEach(async ({ api }) => {
+  const pending = await api.get('/agent/approvals?status=pending')
+  if (!pending.ok()) return
+  const actions = (await pending.json()) as { id: string; toolName: string }[]
+  for (const action of actions) {
+    if (action.toolName !== 'manage_scenarios') continue
+    // a card left pending reopens as a modal on the account's next page load
+    const denied = await api.post(`/agent/approvals/${action.id}/deny?channel=chat`)
+    expect([200, 409]).toContain(denied.status())
+  }
+})
+
+test('an advisor draft the owner did not ask for waits for his yes — MAG-1074', async ({ page, api }) => {
+  const advisorDrafts = async () => {
+    const response = await api.get('/api/finance/scenarios', { headers: JSON_ONLY })
+    expect(response.status(), await response.text()).toBe(200)
+
+    return ((await response.json()) as { scenarios: StoredScenario[] }).scenarios.filter((scenario) => scenario.kind === 'advisor')
+  }
+  for (const stale of await advisorDrafts()) {
+    await api.delete(`/api/finance/scenarios/${stale.id}`, { headers: JSON_ONLY })
+  }
+
+  await new FinanceProjectsPage(page).open()
+  const chat = new ChatPanel(page)
+  const events = await chat.send('Et si je remboursais le prêt auto plus tôt ? Juste les chiffres.')
+
+  expect(calledTools(events), 'the advisor was never consulted — did the scenario stop matching?').toContain('delegate')
+  expect(toolResults(events).find((result) => result.toolName === 'manage_scenarios')?.status).toBe('pending_approval')
+  await expect(chat.approvalCard('Remboursement du crédit voiture')).toBeVisible()
   expect(await advisorDrafts()).toHaveLength(0)
 })
