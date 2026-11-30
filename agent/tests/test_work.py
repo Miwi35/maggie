@@ -437,3 +437,17 @@ async def test_a_small_request_opens_no_work(work_db):
     assert [name for name, _ in mcp.calls] == ["get_grocery_list"]
     assert await work_repo.find_active(USER) == []
     work_db.published.assert_not_awaited()
+
+
+async def test_a_run_that_runs_out_of_iterations_fails_and_posts_nothing(work_db, thread):
+    from app.llm.runner import ITERATION_LIMIT_MESSAGE
+
+    work = await open_work()
+
+    async def loop(*_a, **_k):
+        return {"response": ITERATION_LIMIT_MESSAGE, "tool_calls": []}
+
+    await run_work(work, gateway(), loop)
+
+    assert (await work_repo.get(work.id)).status is WorkStatus.FAILED
+    thread.create.assert_not_awaited()

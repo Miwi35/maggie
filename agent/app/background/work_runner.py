@@ -17,6 +17,7 @@ from app.domain.work.service import work_service
 from app.domain.work.tools import current_work
 from app.error_tracking import capture_error
 from app.llm.questions import asked_question
+from app.llm.runner import ITERATION_LIMIT_MESSAGE
 from app.llm.turns import turn_runner
 
 logger = logging.getLogger(__name__)
@@ -49,8 +50,8 @@ class WorkRunner:
             if work.message_id:
                 await turn_runner.wait(work.message_id, timeout=TURN_WAIT_SECONDS)
             result = await container.llm_gateway.work(work)
-            if result.get("error"):
-                logger.error(f"Work {work.id} failed: {result['error']}")
+            if result.get("error") or result.get("response") == ITERATION_LIMIT_MESSAGE:
+                logger.error(f"Work {work.id} failed: {result.get('error') or 'iteration limit'}")
                 await work_service.finish(work.id, WorkStatus.FAILED)
                 return
             await self._conclude(work, result)
@@ -76,12 +77,13 @@ class WorkRunner:
         finished = await work_service.finish(
             work.id, WorkStatus.DONE, report=report, question=question["text"] if question else None
         )
-        if finished is None or not report.strip():
+        # A question with no text around it still goes in the thread: it is answered there too.
+        if finished is None or not (report.strip() or question):
             return
         stored = await message_service.create(
             user_id=work.user_id,
             role="assistant",
-            content=report,
+            content=report or question["text"],
             context_id=work.context_id,
             blocks=result.get("blocks"),
             ui_blocks=result.get("ui_blocks"),
