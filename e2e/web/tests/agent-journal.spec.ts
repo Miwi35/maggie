@@ -29,13 +29,20 @@ test('« Relancer la planification » shows the run in the journal with the inst
   await page.getByRole('button', { name: 'Relancer la planification maintenant' }).click()
 
   // « Programme les proactions du jour en moins d'une minute »: the run is on top, unfolded.
-  await expect(page.getByText('Planification du jour')).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText('1 consigne(s) · 1 proaction(s)')).toBeVisible()
-  await expect(page.getByText(INSTRUCTION)).toBeVisible()
-  await expect(page.getByText('23:00 · Point du soir')).toBeVisible()
+  const rows = page.getByTestId('activity-row')
+  await expect(rows.first().getByText('Planification', { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(rows.first().getByText('1 proaction programmée')).toBeVisible()
+  await expect(rows.first().getByText('1 consigne', { exact: true })).toBeVisible()
+  await expect(rows.first()).toContainText('programmé 1 proaction (Point du soir 23:00)')
+  await expect(rows.first().getByRole('row').nth(1)).toBeVisible()
 
   // Reloaded, the journal still has it: it is kept, not only answered.
   await page.reload()
   await page.getByRole('tab', { name: 'Journal' }).click()
-  await expect(page.getByText('Planification du jour')).toBeVisible()
+  await expect(rows).toHaveCount(1)
+
+  // From the unfolded row, the relaunch adds a second planning on top.
+  await rows.first().getByText('1 proaction programmée').click()
+  await rows.first().getByRole('button', { name: 'Relancer la planification maintenant' }).click()
+  await expect(rows).toHaveCount(2, { timeout: 60_000 })
 })

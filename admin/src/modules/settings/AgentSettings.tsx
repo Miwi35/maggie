@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNotify } from 'react-admin'
+import { useSearchParams } from 'react-router-dom'
 import { AGENT_STREAMS, agentTopic, getStoredUserId } from '../../hooks/agentTopics'
 import { mercureUrl } from '../../hooks/mercureUrl'
 import { announceAgentName } from '../../hooks/useAgentName'
 import { agentFetch } from './agentFetch'
 import { StyleProposals } from './StyleProposals'
 import { AgentRendezvousCards } from './AgentRendezvousCards'
-import { ProactionJournal } from './ProactionJournal'
+import { ActivityJournal } from './ActivityJournal'
 import { MemorySettings, type MemoryNotice } from './MemorySettings'
 import { useMercure } from '../../hooks/useMercure'
 import { useUserPreferences } from '../../hooks/useUserPreferences'
@@ -159,7 +160,8 @@ export const AgentSettings = () => {
   const [addingSkill, setAddingSkill] = useState(false)
   const [editDialog, setEditDialog] = useState<SkillForm | null>(null)
   const [savingSkill, setSavingSkill] = useState(false)
-  const [tab, setTab] = useState(0)
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState(searchParams.get('tab') === 'journal' ? 5 : 0)
 
   const loadProactions = useCallback(async () => {
     try {
@@ -830,7 +832,7 @@ export const AgentSettings = () => {
         {/* Journal tab (MAG-688) */}
         {tab === 5 && (
           <CardContent>
-            <ProactionJournal />
+            <ActivityJournal focusTurn={searchParams.get('turn') ?? undefined} />
           </CardContent>
         )}
       </Card>

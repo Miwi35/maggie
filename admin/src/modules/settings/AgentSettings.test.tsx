@@ -9,6 +9,10 @@ vi.mock('react-admin', () => ({
   useNotify: () => notify,
 }))
 
+vi.mock('react-router-dom', () => ({
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+}))
+
 class SilentEventSource {
   onmessage: ((event: MessageEvent) => void) | null = null
   close = vi.fn()
