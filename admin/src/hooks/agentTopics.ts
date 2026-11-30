@@ -17,6 +17,8 @@ export const AGENT_STREAMS = {
   memory: 'memory',
   /** Where the owner stopped reading the chat, and how many messages of Maggie's wait (MAG-687). */
   chatRead: 'chat-read',
+  /** The works in progress Maggie runs in the background (MAG-1081). */
+  work: 'work',
 } as const
 
 export type AgentStream = (typeof AGENT_STREAMS)[keyof typeof AGENT_STREAMS]
