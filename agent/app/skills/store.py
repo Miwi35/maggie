@@ -155,7 +155,8 @@ class SkillFiles(MemoryService):
                     entry.tags,
                     body,
                 ):
-                    await self.repo.upsert(name, entry.description, entry.tags, body)
+                    # No turn is its motive: a pass started from a tool call runs in that turn's context.
+                    await self.repo.upsert(name, entry.description, entry.tags, body, motivated_by=[])
                     report.reindexed += 1
             for name in sorted(set(rows) - set(documents) - pending):
                 await self.repo.delete(name)
@@ -262,7 +263,7 @@ class SkillFiles(MemoryService):
             for row in await self.repo.list_all():
                 await self.repo.delete(row.name)
             for name, (_, entry, body) in documents.items():
-                await self.repo.upsert(name, entry.description, entry.tags, body)
+                await self.repo.upsert(name, entry.description, entry.tags, body, motivated_by=[])
             return len(documents)
 
 

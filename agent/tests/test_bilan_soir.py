@@ -390,6 +390,8 @@ class TestTheConsignes:
         assert task["title"] == "Acheter du pain" and "bilan-soir" in task["description"]
         api.learned.assert_awaited_once()
         assert api.learned.await_args.kwargs["kind"].value == "planning"
+        # Maggie's tool, as `add_instruction` is: the version she writes is hers (MAG-1080).
+        assert api.learned.await_args.kwargs["author"] == "maggie"
         assert "bilan-soir" in api.learned.await_args.args[1]
 
     async def test_the_bilan_status_keeps_the_three_kinds_for_the_digest(self, api):

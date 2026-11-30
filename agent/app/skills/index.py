@@ -139,7 +139,7 @@ class SkillIndex:
                     continue
                 entry, body = parsed
                 if await self.repo.get(entry.name) is None:
-                    await self.repo.upsert(entry.name, entry.description, entry.tags, body)
+                    await self.repo.upsert(entry.name, entry.description, entry.tags, body, motivated_by=[])
                     imported += 1
             except Exception as e:
                 logger.warning(f"Failed to import legacy skill file {path}: {e}")
@@ -249,9 +249,11 @@ class SkillIndex:
         user_id: str = "default",
         by_owner: bool = False,
         *,
+        author: str | None = None,
         motivated_by: list[dict] | None = None,
         note: str | None = None,
     ) -> SkillEntry | None:
+        """`author` names who the version is by (the evening review); without it, the owner or Maggie."""
         current = self.store.load(name)
         if current is None:
             stored = await self.repo.get(name)
@@ -267,7 +269,13 @@ class SkillIndex:
         new_content = body if content is None else content.strip()
         await self.store.save(name, new_description, new_tags, new_content, locked=locked)
         skill = await self.repo.upsert(
-            name, new_description, new_tags, new_content, author=_author(by_owner), motivated_by=motivated_by, note=note
+            name,
+            new_description,
+            new_tags,
+            new_content,
+            author=author or _author(by_owner),
+            motivated_by=motivated_by,
+            note=note,
         )
         entry = _entry(skill)
         entry.locked = locked
@@ -282,6 +290,7 @@ class SkillIndex:
         new_text: str,
         user_id: str = "default",
         *,
+        author: str | None = None,
         motivated_by: list[dict] | None = None,
         note: str | None = None,
     ) -> SkillEntry | None:
@@ -302,6 +311,7 @@ class SkillIndex:
             name,
             content=body.replace(old_text, new_text, 1),
             user_id=user_id,
+            author=author,
             motivated_by=motivated_by,
             note=note,
         )

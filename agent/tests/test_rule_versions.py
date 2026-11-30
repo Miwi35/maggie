@@ -160,6 +160,31 @@ class TestMotive:
         latest = (await _versions(RAPPEL[0]))[0]
         assert (latest.motivated_by, latest.note) == ([{"turnId": "t1", "at": "x"}], "revue")
 
+    async def test_a_patch_can_name_its_author(self, agent_db):
+        index = _index()
+        await index.create(*RAPPEL, user_id="u")
+
+        await index.patch(RAPPEL[0], "push", "SMS", user_id="u", author="review", note="revue du soir")
+
+        latest = (await _versions(RAPPEL[0]))[0]
+        assert (latest.version, latest.author, latest.note) == (2, "review", "revue du soir")
+        assert latest.snapshot["content"] == "Une notification SMS."
+
+    async def test_a_sync_pass_started_during_a_turn_is_not_motivated_by_it(self, agent_db):
+        await _index().create(*RAPPEL, user_id="u")
+        corrected = render_markdown(RAPPEL[0], RAPPEL[1], RAPPEL[2], "Un SMS.")
+        skill_files.folder(SCOPE).write("rappel-livraison.md", corrected)
+
+        class _Syncing:
+            async def call_tool(self, name, arguments, **kwargs):
+                await skill_files._reconcile_index(SCOPE, PassReport())
+                return "{}"
+
+        await TracingToolRouter(_Syncing()).call_tool("get_skill", {})
+
+        latest = (await _versions(RAPPEL[0]))[0]
+        assert (latest.author, latest.motivated_by) == ("owner", [])
+
 
 class TestRevert:
     async def test_revert_of_a_locked_skill_keeps_it_locked(self, agent_db):
