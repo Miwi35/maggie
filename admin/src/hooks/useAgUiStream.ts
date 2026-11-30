@@ -24,11 +24,23 @@ interface AgUiCallbacks {
   onError?: (message: string) => void
 }
 
+interface SteerResult {
+  joined: boolean
+  messageId?: string
+  turnMessageId?: string
+}
+
 interface UseAgUiStreamReturn {
   // [idempotencyKey] is one per message composed: a retry passes the key of the first send, so an
   // agent that already received the message answers it once (MAG-363).
   // [replaces] is the id of the last message of the user when this one corrects it (MAG-320).
   send: (message: string, idempotencyKey?: string, replaces?: string) => Promise<void>
+  /**
+   * A message sent while a turn is running (MAG-1085): it asks the agent on a stream of its own,
+   * leaves the turn being shown untouched, and only reads until it knows whether the message
+   * joined that turn (`joined_turn`). `messageId` is the stored id of the message.
+   */
+  steer: (message: string, idempotencyKey?: string) => Promise<SteerResult>
   /** Closes the stream being read; the run is not an error. */
   stop: () => void
   isStreaming: boolean
@@ -99,7 +111,43 @@ export function useAgUiStream(callbacks: AgUiCallbacks): UseAgUiStreamReturn {
     }
   }, [])
 
-  return { send, stop, isStreaming }
+  const steer = useCallback(async (message: string, idempotencyKey: string = newMessageKey()) => {
+    const controller = new AbortController()
+    let result: SteerResult = { joined: false }
+    let decided = false
+    try {
+      const response = await fetch(STREAM_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ message, idempotency_key: idempotencyKey }),
+        signal: controller.signal,
+      })
+      const reader = response.ok ? response.body?.getReader() : undefined
+      if (!reader) return result
+
+      let started = false
+      await readEvents(reader, (event) => {
+        if (decided) return
+        if (event.type === 'RUN_STARTED') {
+          started = true
+          return
+        }
+        if (!started) return
+        decided = true
+        if (event.type === 'CUSTOM' && event.name === 'joined_turn') {
+          const value = event.value as { messageId?: string; turnMessageId?: string }
+          result = { joined: true, messageId: value?.messageId, turnMessageId: value?.turnMessageId }
+        }
+        // The server turn goes on without this client (MAG-344): its answer comes by the chat topic.
+        controller.abort()
+      })
+    } catch {
+      // Aborted once decided, or the request failed: not joined either way.
+    }
+    return result
+  }, [])
+
+  return { send, steer, stop, isStreaming }
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {

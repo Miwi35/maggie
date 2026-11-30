@@ -386,4 +386,72 @@ describe('useAgUiStream', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2)
     })
   })
+
+  describe('steer', () => {
+    test('steer resolves joined on a joined_turn event', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          createMockResponse([
+            { type: 'RUN_STARTED', runId: 'r2' },
+            { type: 'CUSTOM', name: 'joined_turn', value: { messageId: 'm-2', turnMessageId: 'm-1' } },
+            { type: 'RUN_FINISHED', runId: 'r2' },
+          ]),
+        ),
+      )
+      const { result } = renderHook(() => useAgUiStream({}))
+
+      let outcome: unknown
+      await act(async () => {
+        outcome = await result.current.steer('Plutôt jeudi', 'key-1')
+      })
+
+      expect(outcome).toEqual({ joined: true, messageId: 'm-2', turnMessageId: 'm-1' })
+      expect(JSON.parse(String((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body))).toEqual({
+        message: 'Plutôt jeudi',
+        idempotency_key: 'key-1',
+      })
+    })
+
+    test('steer is not joined when the server opens a turn of its own', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          createMockResponse([
+            { type: 'RUN_STARTED', runId: 'r2' },
+            { type: 'TEXT_MESSAGE_START', messageId: 'a-1', role: 'assistant' },
+          ]),
+        ),
+      )
+      const { result } = renderHook(() => useAgUiStream({}))
+
+      let outcome: unknown
+      await act(async () => {
+        outcome = await result.current.steer('Plutôt jeudi')
+      })
+
+      expect(outcome).toEqual({ joined: false })
+    })
+
+    test('steer leaves isStreaming untouched and does not feed the callbacks', async () => {
+      const onRunStarted = vi.fn()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          createMockResponse([
+            { type: 'RUN_STARTED', runId: 'r2' },
+            { type: 'CUSTOM', name: 'joined_turn', value: { messageId: 'm-2', turnMessageId: 'm-1' } },
+          ]),
+        ),
+      )
+      const { result } = renderHook(() => useAgUiStream({ onRunStarted }))
+
+      await act(async () => {
+        await result.current.steer('Plutôt jeudi')
+      })
+
+      expect(result.current.isStreaming).toBe(false)
+      expect(onRunStarted).not.toHaveBeenCalled()
+    })
+  })
 })

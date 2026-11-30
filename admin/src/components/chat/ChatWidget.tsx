@@ -52,6 +52,7 @@ import type { FeedbackRating } from './MessageFeedback'
 import { ThreadsDialog } from './ThreadsDialog'
 import { VoiceOrb } from './VoiceOrb'
 import { MomentCard } from './MomentCard'
+import { JoinedTag } from './JoinedTag'
 import { BilanMomentCard } from './BilanMomentCard'
 import { bilanBlockOf } from '../../modules/maggie/bilan/bilanBlock'
 import { digestBlockOf, digestMoment } from '../../modules/maggie/digest/digestApi'
@@ -79,6 +80,8 @@ interface ChatMessage {
   audio?: VoiceAttachment | null
   /** Typed blocks the message carries (the `digest` one draws a card, MAG-960). */
   blocks?: DigestMessage['blocks']
+  /** The turn this message joined while Maggie was answering (MAG-1085). */
+  joinedTurnId?: string | null
 }
 
 /** A deletion the owner can still take back: nothing is sent to the server before the delay is over. */
@@ -655,7 +658,10 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
     // taken back; a send from elsewhere (the imperative handle) never replaces anything.
     const sendMessageDirect = useCallback(
       async (text: string, corrects = false) => {
-        if (!text.trim() || agUiStream.isStreaming) return
+        if (!text.trim()) return
+        const steering = agUiStream.isStreaming
+        // A correction waits for its stream to close: it is not a message that joins the turn.
+        if (steering && replacesRef.current) return
 
         const userMessage = text.trim()
         const tmpId = `tmp-${Date.now()}`
@@ -664,6 +670,20 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
           { id: tmpId, role: 'user', content: userMessage, createdAt: new Date().toISOString() },
         ])
         setFollowing(true)
+
+        if (steering) {
+          const { joined, messageId, turnMessageId } = await agUiStream.steer(userMessage, newMessageKey())
+          if (joined && messageId) {
+            setMessages((prev) => {
+              // The echo of the topic may have come first and renamed the bubble already.
+              const known = prev.some((m) => m.id === messageId)
+              return prev
+                .filter((m) => !(known && m.id === tmpId))
+                .map((m) => (m.id === tmpId || m.id === messageId ? { ...m, id: messageId, joinedTurnId: turnMessageId ?? messageId } : m))
+            })
+          }
+          return
+        }
 
         const pendingReplaces = corrects ? replacesRef.current : null
         replacesRef.current = null
@@ -752,7 +772,9 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
               if (tempIdx !== -1) {
                 // Replace the temp id with the real persisted id
                 return prev.map((m, i) =>
-                  i === tempIdx ? { ...m, id: data.id, contextId: data.contextId ?? m.contextId ?? null } : m,
+                  i === tempIdx
+                    ? { ...m, id: data.id, contextId: data.contextId ?? m.contextId ?? null, joinedTurnId: data.joinedTurnId ?? m.joinedTurnId }
+                    : m,
                 )
               }
               // Genuinely new message (other device or proactive agent)
@@ -767,6 +789,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                   decision: data.decision ?? null,
                   audio: data.audio ?? null,
                   blocks: data.blocks ?? null,
+                  joinedTurnId: data.joinedTurnId ?? null,
                 },
               ]
             })
@@ -1496,6 +1519,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                               <Linkified text={msg.role === 'assistant' ? stripDeliveryTags(saidInMessage(msg.content)) : saidInMessage(msg.content)} />
                             )}
                           </ChatBubble>
+                            {msg.role === 'user' && msg.joinedTurnId && <JoinedTag />}
                             {(() => {
                               const block = digestBlockOf(msg)
                               return block ? (
@@ -1645,11 +1669,25 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                       </IconButton>
                     </span>
                   </Tooltip>
+                  {isLoading && (
+                    <IconButton
+                      aria-label="Arrêter Maggie"
+                      data-testid="chat-stop"
+                      onClick={handleStop}
+                      sx={(theme) => ({
+                        ...roundButtonSx(true)(theme),
+                        border: 1.5,
+                        borderColor: 'primary.main',
+                        color: 'primary.main',
+                      })}
+                    >
+                      <Box sx={{ width: 12, height: 12, borderRadius: '2px', bgcolor: 'currentColor' }} />
+                    </IconButton>
+                  )}
                   <IconButton
-                    aria-label={isLoading ? 'Arrêter' : 'Envoyer'}
-                    data-testid={isLoading ? 'chat-stop' : undefined}
-                    onClick={isLoading ? handleStop : sendMessage}
-                    disabled={!isLoading && !input.trim()}
+                    aria-label="Envoyer"
+                    onClick={sendMessage}
+                    disabled={!input.trim()}
                     sx={(theme) => ({
                       ...roundButtonSx(true)(theme),
                       bgcolor: 'primary.main',
@@ -1658,7 +1696,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                       '&.Mui-disabled': { bgcolor: theme.palette.veilleuse.raised, color: 'text.disabled' },
                     })}
                   >
-                    {isLoading ? <StopIcon sx={{ fontSize: 20 }} /> : <SendIcon sx={{ fontSize: 20 }} />}
+                    <SendIcon sx={{ fontSize: 20 }} />
                   </IconButton>
                 </Box>
               )}
