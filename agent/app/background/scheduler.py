@@ -53,9 +53,11 @@ def daily_planning_prompt(today: date) -> str:
         '1. Appelle list_instructions avec kind="planning" pour lire tes consignes de planification. '
         f"2. Lis l'agenda de l'utilisateur pour ce jour (get_events, from={day}, to={day}) : "
         "une consigne qui dépend de l'agenda (« les jours où j'ai mon fils… ») ne vaut que les jours où il le dit. "
-        f'3. Appelle list_proactions avec from="{day}" et to="{day}" pour voir les proactions déjà posées ce jour-là. '
+        f'3. Appelle list_proactions avec from="{day}" et to="{day}" pour voir '
+        "les proactions déjà posées ce jour-là, occurrences des séries comprises. "
         "4. Pose avec schedule_proaction les proactions du jour que demandent les consignes, et seulement celles-là "
-        "(les trajets de l'étape 5 ont les leurs), sans recréer celles qui existent déjà ce jour-là. "
+        "(les trajets de l'étape 5 ont les leurs), sans recréer celles qui existent "
+        "déjà ce jour-là, une occurrence de série comprise. "
         "Respecte les contraintes horaires indiquées dans les consignes. "
         f"{planning_trips_rules(day)}"
     )
