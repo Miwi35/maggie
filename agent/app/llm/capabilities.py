@@ -29,7 +29,72 @@ _CATEGORY_MAP: dict[str, tuple[str, str]] = {
         "Web",
         "chercher sur Internet les faits publics (dates officielles, horaires, adresses) et citer ses sources",
     ),
+    "conflicts": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "routine": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "routines": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "save_routine": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "estimate_trip": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "day_context": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "day_plan": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "places": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "save_place": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "trips": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "trip": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "agendas": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "periods": ("Calendrier", "gérer l'agenda, les routines, les lieux et les trajets"),
+    "purchase_suggestions": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "seasonal_produce": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "aisles": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "recurring_groceries": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "stock": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "cooking_timers": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "utensils": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "ciqual_foods": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "meal_groceries": ("Cuisine", "gérer les courses, le stock et la cuisine"),
+    "finance_projection": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "finance_summary": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "import_bank_transactions": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "accounts": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "categories": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "contacts": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "envelopes": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "finance_settings": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "investments": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "loans": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "operations": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "peer_debts": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "placements": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "project_funding": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "projects": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "scenarios": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "transactions": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "read_bank_statement": ("Finance", "gérer les comptes, les opérations et les projets financiers"),
+    "choose_workout_makeup": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "daily_balance": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "daily_energy": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "exercises": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "fasting": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "health_day": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "health_profile": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "next_prescription": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "training_status": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "body_measurements": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "food_intakes": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "workouts": ("Santé", "suivre la santé, l'alimentation et le sport"),
+    "activity_status": ("Général", "connaître le contexte (météo, lieu, fuseau) et lire le web"),
+    "my_location": ("Général", "connaître le contexte (météo, lieu, fuseau) et lire le web"),
+    "user_timezone": ("Général", "connaître le contexte (météo, lieu, fuseau) et lire le web"),
+    "weather": ("Général", "connaître le contexte (météo, lieu, fuseau) et lire le web"),
+    "daily_rendezvous": ("Général", "connaître le contexte (météo, lieu, fuseau) et lire le web"),
+    "read_web_page": ("Général", "connaître le contexte (météo, lieu, fuseau) et lire le web"),
+    "save_bilan_step": ("Général", "connaître le contexte (météo, lieu, fuseau) et lire le web"),
+    "notifications": ("Notifications", "gérer les notifications"),
 }
+
+
+INVENTORY_HINT = (
+    'Pour toute question sur ce que tu sais faire ou sur l\'application : get_skill("inventaire") avant de répondre.'
+)
 
 
 def _extract_noun(tool_name: str) -> str:
@@ -75,6 +140,17 @@ def _normalize_noun(noun: str) -> str:
     return noun
 
 
+def _category(noun: str) -> tuple[str, str]:
+    if noun in _CATEGORY_MAP:
+        return _CATEGORY_MAP[noun]
+    return noun.replace("_", " ").title(), f"gérer {noun.replace('_', ' ')}"
+
+
+def category_of(tool_name: str) -> str:
+    """The domain label of a tool, as the capability summary groups it."""
+    return _category(_normalize_noun(_extract_noun(tool_name)))[0]
+
+
 def generate_capability_summary(tools: list[dict] | None) -> str:
     """Group tools by domain category and return a concise French summary.
 
@@ -90,12 +166,7 @@ def generate_capability_summary(tools: list[dict] | None) -> str:
         name = tool.get("name", "")
         noun = _normalize_noun(_extract_noun(name))
 
-        if noun in _CATEGORY_MAP:
-            label, desc = _CATEGORY_MAP[noun]
-        else:
-            # Auto-label from the noun
-            label = noun.replace("_", " ").title()
-            desc = f"gérer {noun.replace('_', ' ')}"
+        label, desc = _category(noun)
 
         if label not in categories:
             categories[label] = {"descriptions": set(), "count": 0}
@@ -109,5 +180,7 @@ def generate_capability_summary(tools: list[dict] | None) -> str:
         unit = "outil" if n == 1 else "outils"
         descs = ", ".join(sorted(info["descriptions"]))
         lines.append(f"- {label} ({n} {unit}) : {descs}")
+
+    lines.append(INVENTORY_HINT)
 
     return "\n".join(lines)

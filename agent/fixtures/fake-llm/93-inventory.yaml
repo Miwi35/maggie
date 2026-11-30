@@ -1,0 +1,13 @@
+# « Qu'est-ce que tu sais faire ? » (MAG-1078): Maggie reads her generated inventory
+# with get_skill("inventaire") before she answers.
+name: inventory
+description: A question about herself reads the inventory, then the answer.
+
+match:
+  user_matches: "qu'est-ce que tu sais faire"
+
+turns:
+  - tools:
+      - name: get_skill
+        input: {name: "inventaire"}
+  - text: "Je m'occupe de votre agenda, de vos tâches, de la cuisine et des courses, de vos finances et de votre santé. Que voulez-vous faire ?"

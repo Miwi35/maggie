@@ -57,6 +57,10 @@ async def _ask_owner(arguments: dict, ctx: ToolCallContext) -> str:
     return await handle_ask_owner(arguments, ctx.user_id, ctx.source)
 
 
+async def _get_skill(arguments: dict, ctx: ToolCallContext) -> str:
+    return await handle_get_skill(arguments, ctx.user_id, ctx.source)
+
+
 async def _send_voice_message(arguments: dict, ctx: ToolCallContext) -> str:
     return await handle_send_voice_message(arguments, ctx.user_id, ctx.context_id)
 
@@ -83,7 +87,7 @@ def build_native_registry() -> NativeToolRegistry:
         {
             "create_skill": _for_user(handle_create_skill),
             "list_skills": _for_user(handle_list_skills),
-            "get_skill": _for_user(handle_get_skill),
+            "get_skill": _get_skill,
             "update_skill": _for_user(handle_update_skill),
             "patch_skill": _for_user(handle_patch_skill),
             "delete_skill": _for_user(handle_delete_skill),
