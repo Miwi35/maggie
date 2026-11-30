@@ -2358,7 +2358,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `while Maggie answers the send button is a stop, and it is not once she is done`() = runTest {
+    fun `while Maggie answers the stop sits beside the send button, and not once she is done`() = runTest {
         askAndStartAnswering()
         assertTrue(viewModel.uiState.value.answering)
 
@@ -2366,6 +2366,76 @@ class ChatViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.answering)
+    }
+
+    // --- A message sent while Maggie answers (MAG-1089) ---
+
+    private fun joinedMessage(id: String = "u-10") = AgUiEvent.JoinedTurn(messageId = id, turnMessageId = "u-9")
+
+    @Test
+    fun `a message sent while Maggie answers joins the turn and is marked taken into account`() = runTest {
+        askAndStartAnswering()
+        coEvery { repository.steerChat("Plutôt jeudi", any(), any()) } returns joinedMessage()
+
+        viewModel.sendMessage("Plutôt jeudi")
+        advanceUntilIdle()
+
+        val sent = viewModel.uiState.value.messages.single { it.content == "Plutôt jeudi" }
+        assertEquals("u-10", sent.id)
+        assertEquals("u-9", sent.joinedTurnId)
+        assertTrue(viewModel.uiState.value.answering)
+    }
+
+    @Test
+    fun `a message sent while Maggie answers does not cancel the turn being shown`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        val turn = halfWrittenStory()
+        coEvery { repository.persistMessage(any()) } returns Unit
+        coEvery { repository.steerChat(any(), any(), any()) } returns joinedMessage()
+        viewModel.sendMessage("Raconte")
+        advanceUntilIdle()
+
+        viewModel.sendMessage("Plutôt jeudi")
+        advanceUntilIdle()
+        turn.trySend(AgUiEvent.TextMessageContent(messageId = "resp-1", delta = " un roi."))
+        turn.trySend(AgUiEvent.TextMessageEnd(messageId = "resp-1"))
+        turn.trySend(AgUiEvent.RunFinished(runId = "run-1"))
+        advanceUntilIdle()
+
+        verify(exactly = 1) { repository.sendMessageStream(any(), any(), any()) }
+        assertEquals(
+            listOf("Il était une fois un roi."),
+            viewModel.uiState.value.messages.filter { it.role == "assistant" }.map { it.content },
+        )
+    }
+
+    @Test
+    fun `a message that did not join gets its answer from the chat topic`() = runTest {
+        val topic = askAndStartAnswering()
+        coEvery { repository.steerChat("Merci", any(), any()) } returns null
+
+        viewModel.sendMessage("Merci")
+        advanceUntilIdle()
+        topic.tryEmit(echo("u-10", "user", "Merci"))
+        topic.tryEmit(echo("a-10", "assistant", "Avec plaisir."))
+        advanceUntilIdle()
+
+        val messages = viewModel.uiState.value.messages
+        assertNull(messages.single { it.id == "u-10" }.joinedTurnId)
+        assertEquals("Avec plaisir.", messages.single { it.id == "a-10" }.content)
+    }
+
+    @Test
+    fun `a message loaded with joinedTurnId keeps its mark`() = runTest {
+        coEvery { repository.loadRecentMessages(any()) } returns listOf(
+            ChatMessage(id = "u-9", role = "user", content = "Cale-moi une séance", createdAt = "2026-02-15T10:00:00Z"),
+            ChatMessage(id = "u-10", role = "user", content = "Plutôt jeudi", createdAt = "2026-02-15T10:01:00Z", joinedTurnId = "u-9"),
+        )
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals("u-9", viewModel.uiState.value.messages.single { it.id == "u-10" }.joinedTurnId)
     }
 
     @Test

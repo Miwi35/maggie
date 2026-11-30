@@ -168,6 +168,10 @@ class ChatRepository(
         )
     }
 
+    /** Sends a message while Maggie answers: the turn it joined, or `null` when it opened its own (MAG-1085). */
+    suspend fun steerChat(content: String, idempotencyKey: String, inCar: Boolean = false): AgUiEvent.JoinedTurn? =
+        apiService.steerChat(content, idempotencyKey, inCar)
+
     /** Tells the agent what of an answer was heard or shown; returns the answer as it is now stored. */
     suspend fun interruptChat(messageId: String?, spokenText: String): ChatMessage {
         val message = apiService.interruptChat(messageId, spokenText)

@@ -21,5 +21,7 @@ sealed class AgUiEvent {
     ) : AgUiEvent()
     /** The model failed in a way that clears by itself: the step goes again after `delaySeconds` (MAG-971). */
     data class Retrying(val attempt: Int, val delaySeconds: Double) : AgUiEvent()
+    /** A message sent during a turn joined it: Maggie's single answer comes on the turn's own stream (MAG-1085). */
+    data class JoinedTurn(val messageId: String, val turnMessageId: String) : AgUiEvent()
     data class Error(val message: String) : AgUiEvent()
 }

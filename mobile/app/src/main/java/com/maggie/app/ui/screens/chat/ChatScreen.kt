@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maggie.app.data.model.ChatMessage
 import com.maggie.app.ui.components.ChatMessageList
+import com.maggie.app.ui.components.ChatSendButtons
 import com.maggie.app.ui.components.ChatTab
 import com.maggie.app.ui.components.ChatTabs
 import com.maggie.app.ui.components.FeedbackCommentDialog
@@ -165,15 +165,15 @@ fun ChatScreen(
                     singleLine = true,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                IconButton(
-                    onClick = {
+                ChatSendButtons(
+                    answering = uiState.answering,
+                    canSend = input.isNotBlank() && (uiState.answering || !uiState.isLoading),
+                    onStop = viewModel::stop,
+                    onSend = {
                         viewModel.sendMessage(input)
                         input = ""
                     },
-                    enabled = input.isNotBlank() && !uiState.isLoading,
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Envoyer")
-                }
+                )
             }
         }
     }

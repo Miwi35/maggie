@@ -179,4 +179,10 @@ class AgUiStreamParserTest {
         val content = event as AgUiEvent.TextMessageContent
         assertTrue(content.delta.contains("J'ai ajouté"))
     }
+
+    @Test
+    fun `joined_turn is read`() {
+        val payload = """{"type":"CUSTOM","name":"joined_turn","value":{"messageId":"m2","turnMessageId":"m1"}}"""
+        assertEquals(AgUiEvent.JoinedTurn(messageId = "m2", turnMessageId = "m1"), AgUiStreamParser.parseEvent(payload))
+    }
 }

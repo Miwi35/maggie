@@ -212,6 +212,9 @@ object UiTags {
     /** The send button while Maggie answers: it stops her and brings the question back to the input (MAG-320). */
     const val CHAT_STOP = "chat_stop"
 
+    /** « ✓ Pris en compte » under a message sent while Maggie answered and that joined her turn (MAG-1089). */
+    const val CHAT_JOINED = "chat_joined"
+
     /** « + Écran » in the assistant overlay, the attachment it turns into, and its cross (MAG-486). */
     const val ASSIST_SCREEN_ADD = "assist_screen_add"
     const val ASSIST_SCREEN_ATTACHMENT = "assist_screen_attachment"
