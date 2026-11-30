@@ -163,6 +163,8 @@ class Turn:
     text: str = ""
     tools: tuple[ScriptedTool, ...] = ()
     web_search: ScriptedWebSearch | None = None
+    # Overrides the scenario's `stream_delay_ms` for this turn: a slow first step, a prompt answer.
+    stream_delay_ms: int | None = None
 
     @property
     def stop_reason(self) -> str:
@@ -358,7 +360,11 @@ def parse_scenario(raw: Any, source: str) -> Scenario:
         web_search = _parse_web_search(raw_turn.get("web_search"), source, position)
         if not text and not tools and "text" not in raw_turn:
             raise ValueError(f"{source}: turn {position} has neither 'text' nor 'tools'")
-        turns.append(Turn(text=text, tools=tools, web_search=web_search))
+        turn_delay = raw_turn.get("stream_delay_ms")
+        bad_delay = isinstance(turn_delay, bool) or not isinstance(turn_delay, int) or turn_delay < 0
+        if turn_delay is not None and bad_delay:
+            raise ValueError(f"{source}: turn {position} 'stream_delay_ms' must be a non-negative integer")
+        turns.append(Turn(text=text, tools=tools, web_search=web_search, stream_delay_ms=turn_delay))
 
     if not turns:
         raise ValueError(f"{source}: a scenario needs at least one turn")
@@ -834,7 +840,11 @@ class FakeMessages:
                 output_tokens=_tokens(output),
             ),
             model=model or "fake",
-            delta_delay=(scenario.stream_delay_ms / 1000) if scenario else 0.0,
+            delta_delay=(
+                (scenario.stream_delay_ms if turn.stream_delay_ms is None else turn.stream_delay_ms) / 1000
+                if scenario
+                else 0.0
+            ),
             stall_after_deltas=scenario.stall_after_deltas if scenario else 0,
         )
 

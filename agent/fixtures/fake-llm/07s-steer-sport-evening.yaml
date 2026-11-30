@@ -2,7 +2,7 @@
 # the first words stream. That message joins the running turn: the loop hands it to the model after the
 # `date_time` result, as a text block of the same round, and `results_matches` reads the day from it.
 # The delay applies to each 24-character delta, not to each word: the first step (4 deltas) lasts 24 s,
-# the journey sends its precision about 10 s after the first message.
+# the journey sends its precision about 10 s after the first message. The answer streams at once.
 name: steer-sport-evening
 description: Look for a sport session this week; the day comes from a message joined during the turn.
 
@@ -18,4 +18,5 @@ turns:
     tools:
       - name: date_time
         input: {action: now}
-  - text: 'Entendu, je vous la cale \1 en fin de journée.'
+  - stream_delay_ms: 0
+    text: 'Entendu, je vous la cale \1 en fin de journée.'
