@@ -29,6 +29,8 @@ import com.maggie.app.data.repository.EventRepository
 import com.maggie.app.data.repository.MealRepository
 import com.maggie.app.data.repository.ProactionRepository
 import com.maggie.app.data.repository.TaskRepository
+import com.maggie.app.data.repository.CalendarVisibility
+import com.maggie.app.data.repository.CalendarVisibilityStore
 import com.maggie.app.data.repository.PeriodRepository
 import com.maggie.app.data.repository.TripRepository
 import com.maggie.app.data.repository.UserPreferenceRepository
@@ -82,7 +84,7 @@ data class FullCalendarUiState(
     val trips: List<Trip> = emptyList(),
     // The periods of the day or week on screen, series unfolded (MAG-815): chips under the date, never rows of the grid.
     val periods: List<Period> = emptyList(),
-    // The « Périodes » line of the filters: a screen setting like the agenda boxes, never saved (MAG-1052).
+    // The « Périodes » line of the filters: remembered on the phone like the agenda boxes (MAG-1052, MAG-1071).
     val showPeriods: Boolean = true,
 )
 
@@ -109,6 +111,7 @@ class FullCalendarViewModel(
     private val proactionRepository: ProactionRepository,
     private val tripRepository: TripRepository,
     private val periodRepository: PeriodRepository,
+    private val visibilityStore: CalendarVisibilityStore,
     // A module's own view (MAG-354): only what that module files, nothing of the user's
     // agendas, events or tasks. `null` is the general calendar.
     private val module: String? = null,
@@ -137,6 +140,8 @@ class FullCalendarViewModel(
     private var agendasFetched = false
     private var viewSettled = false
     private var agendasSettled = false
+    // What the phone remembers as unticked (MAG-1071), bare ids: a new agenda is not in it, so it shows ticked.
+    private var storedHidden: Set<String> = emptySet()
 
     init {
         // Load once the auth token is available (and again on each login), rather
@@ -159,6 +164,17 @@ class FullCalendarViewModel(
         }
         viewModelScope.launch {
             applyPreference(userPreferenceRepository.preference.filterNotNull().first())
+        }
+        if (module == null) {
+            viewModelScope.launch {
+                try {
+                    visibilityStore.visibility.first()?.let { applyStoredVisibility(it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Unreadable: the screen opens as if nothing was stored.
+                }
+            }
         }
         // The cache is the single source: a read, a push or an edit lands in the tables and shows here.
         viewModelScope.launch {
@@ -196,6 +212,35 @@ class FullCalendarViewModel(
         expandForCurrentRange()
     }
 
+    // What the phone remembers wins over the account's preference, as soon as it exists.
+    private fun applyStoredVisibility(stored: CalendarVisibility) {
+        storedHidden = stored.hidden
+        agendasSettled = true
+        _uiState.value = _uiState.value.copy(
+            enabledAgendas = visible(agendaMap.keys),
+            showPeriods = stored.showPeriods,
+        )
+        expandForCurrentRange()
+    }
+
+    private fun visible(ids: Collection<String>): Set<String> =
+        ids.filter { it.substringAfterLast('/') !in storedHidden }.toSet()
+
+    private fun saveVisibility() {
+        val enabled = _uiState.value.enabledAgendas
+        storedHidden = agendaMap.keys.filter { it !in enabled }.map { it.substringAfterLast('/') }.toSet()
+        val snapshot = CalendarVisibility(storedHidden, _uiState.value.showPeriods)
+        viewModelScope.launch {
+            try {
+                visibilityStore.save(snapshot)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The choice is simply forgotten when the screen is left.
+            }
+        }
+    }
+
     private fun applyAgendaPreference() {
         val pref = preference ?: return
         if (!agendasLoaded || agendasSettled) return
@@ -213,7 +258,7 @@ class FullCalendarViewModel(
         val known = moduleAgendaMap.keys
         moduleAgendaMap = agendas.associateBy { it.id }
         val enabled = _uiState.value.enabledAgendas.filter { it in userAgendaMap || it in moduleAgendaMap }.toSet() +
-            (moduleAgendaMap.keys - known)
+            visible(moduleAgendaMap.keys - known)
         _uiState.value = _uiState.value.copy(moduleAgendas = agendas, enabledAgendas = enabled)
         expandForCurrentRange()
     }
@@ -288,6 +333,7 @@ class FullCalendarViewModel(
 
     fun togglePeriods() {
         _uiState.value = _uiState.value.copy(showPeriods = !_uiState.value.showPeriods)
+        saveVisibility()
     }
 
     fun toggleAgenda(agendaId: String) {
@@ -295,6 +341,7 @@ class FullCalendarViewModel(
         val current = _uiState.value.enabledAgendas.toMutableSet()
         if (agendaId in current) current.remove(agendaId) else current.add(agendaId)
         _uiState.value = _uiState.value.copy(enabledAgendas = current)
+        saveVisibility()
         expandForCurrentRange()
     }
 
@@ -354,8 +401,8 @@ class FullCalendarViewModel(
         // Auto-enable new agendas: the ones the screen has not seen yet, not the ones the user or the preference left out.
         val previousEnabled = _uiState.value.enabledAgendas
         val allIds = agendas.map { it.id }.toSet()
-        val enabledAgendas = if (previousEnabled.isEmpty() && known.isEmpty()) allIds
-        else previousEnabled + (allIds - known)
+        val enabledAgendas = if (previousEnabled.isEmpty() && known.isEmpty()) visible(allIds)
+        else previousEnabled + visible(allIds - known)
 
         _uiState.value = _uiState.value.copy(agendas = agendas, enabledAgendas = enabledAgendas)
         agendasLoaded = true

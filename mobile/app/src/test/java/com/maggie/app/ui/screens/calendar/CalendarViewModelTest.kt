@@ -19,6 +19,7 @@ import com.maggie.app.data.repository.MealRepository
 import com.maggie.app.data.model.Trip
 import com.maggie.app.data.model.TripStep
 import com.maggie.app.data.repository.ProactionRepository
+import com.maggie.app.data.repository.CalendarVisibility
 import com.maggie.app.data.repository.PeriodRepository
 import com.maggie.app.data.repository.TripRepository
 import com.maggie.app.data.repository.TaskRepository
@@ -103,6 +104,8 @@ class CalendarViewModelTest {
         coEvery { userPreferenceRepository.refresh() } returns Result.failure(RuntimeException("offline"))
     }
 
+    private var visibilityStore = com.maggie.app.screentest.FakeCalendarVisibilityStore()
+
     private fun createViewModel(module: String? = null, clock: Clock = Clock.systemUTC()) = FullCalendarViewModel(
         eventRepository,
         taskRepository,
@@ -114,6 +117,7 @@ class CalendarViewModelTest {
         proactionRepository,
         tripRepository,
         periodRepository,
+        visibilityStore,
         module,
         clock,
     )
@@ -1519,5 +1523,58 @@ class CalendarViewModelTest {
         assertFalse(viewModel.uiState.value.showPeriods)
         viewModel.togglePeriods()
         assertTrue(viewModel.uiState.value.showPeriods)
+    }
+
+    @Test
+    fun `toggleAgenda saves the hidden agenda`() = runTest {
+        stubRepositories(agendas = listOf(work, home))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleAgenda("01HOME")
+        advanceUntilIdle()
+
+        assertEquals(setOf("01HOME"), visibilityStore.state.value?.hidden)
+    }
+
+    @Test
+    fun `a stored hidden agenda starts unchecked`() = runTest {
+        visibilityStore = com.maggie.app.screentest.FakeCalendarVisibilityStore(CalendarVisibility(setOf("01HOME"), true))
+        stubRepositories(agendas = listOf(work, home))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(setOf("01WORK"), viewModel.uiState.value.enabledAgendas)
+    }
+
+    @Test
+    fun `a stored showPeriods false starts unchecked`() = runTest {
+        visibilityStore = com.maggie.app.screentest.FakeCalendarVisibilityStore(CalendarVisibility(emptySet(), false))
+        stubRepositories(agendas = listOf(work, home))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.showPeriods)
+    }
+
+    @Test
+    fun `an agenda unknown to the stored state starts checked`() = runTest {
+        visibilityStore = com.maggie.app.screentest.FakeCalendarVisibilityStore(CalendarVisibility(setOf("01GONE"), true))
+        stubRepositories(agendas = listOf(work, home))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(setOf("01WORK", "01HOME"), viewModel.uiState.value.enabledAgendas)
+    }
+
+    @Test
+    fun `the account preference applies only when nothing is stored`() = runTest {
+        visibilityStore = com.maggie.app.screentest.FakeCalendarVisibilityStore(CalendarVisibility(emptySet(), true))
+        stubRepositories(agendas = listOf(work, home))
+        preference.value = preferenceOf(agendaIds = listOf("01WORK"))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(setOf("01WORK", "01HOME"), viewModel.uiState.value.enabledAgendas)
     }
 }
