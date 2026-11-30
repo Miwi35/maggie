@@ -73,6 +73,9 @@ class Message(AgentBase):
     feedback = Column(String(8), nullable=True)
     feedback_comment = Column(Text, nullable=True)
     feedback_at = Column(DateTime(timezone=True), nullable=True)
+    # A message of the owner's sent while a turn ran, and read by that turn (MAG-1085): the id of the message the
+    # turn answers. Null on every other message, and once a message left unread gets its own turn.
+    joined_turn_id = Column(String(26), nullable=True)
     # A voice message of Maggie's (MAG-685): `type`, `durationMs`, `size` and `transcript` of the
     # MP3 kept in the bucket under `audio/<userId>/<id>.mp3`. Null on every other message, and
     # again once the retention purge has taken the audio away: the transcript stays as `content`.
@@ -123,4 +126,6 @@ class Message(AgentBase):
             payload["screen"] = self.screen
         if self.ui_blocks:
             payload["blocks"] = self.ui_blocks
+        if self.joined_turn_id:
+            payload["joinedTurnId"] = self.joined_turn_id
         return payload

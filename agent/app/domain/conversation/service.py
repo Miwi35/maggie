@@ -42,6 +42,7 @@ class MessageService:
         audio: dict | None = None,
         screen: str | None = None,
         ui_blocks: list[dict] | None = None,
+        joined_turn_id: str | None = None,
         announce: bool = True,
     ) -> Message:
         """Store a message and publish it on the user's chat topic.
@@ -64,9 +65,24 @@ class MessageService:
             audio=audio,
             screen=screen,
             ui_blocks=ui_blocks,
+            joined_turn_id=joined_turn_id,
         )
         if announce:
             await self.announce(msg)
+        return msg
+
+    async def open_turn(self, message_id: str, lease_until: datetime) -> Message | None:
+        """A joined message the turn never read gets its own turn (MAG-1085): republished without `joinedTurnId`.
+
+        Published only: it was announced, and written into the memory, when it was received.
+        """
+        msg = await message_repo.open_turn(message_id, lease_until)
+        if msg is None:
+            return None
+        try:
+            await self.publisher.publish(topics.for_user(topics.CHAT, msg.user_id), msg.to_dict())
+        except Exception as e:
+            logger.warning(f"Failed to publish message to Mercure: {e}")
         return msg
 
     async def announce(self, msg: Message) -> None:

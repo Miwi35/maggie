@@ -41,6 +41,7 @@ class MessageRepository:
         audio: dict | None = None,
         screen: str | None = None,
         ui_blocks: list[dict] | None = None,
+        joined_turn_id: str | None = None,
     ) -> Message:
         """Store a message.
 
@@ -71,6 +72,7 @@ class MessageRepository:
                 audio=audio,
                 screen=screen,
                 ui_blocks=ui_blocks or None,
+                joined_turn_id=joined_turn_id,
             )
             if turn_lease_until is not None:
                 msg.turn_status = TURN_RUNNING
@@ -187,6 +189,24 @@ class MessageRepository:
                 select(Message).where(Message.user_id == user_id, Message.client_key == client_key)
             )
             return result.scalar_one_or_none()
+
+    async def open_turn(
+        self, message_id: str, lease_until: datetime, screen_context: str | None = None
+    ) -> Message | None:
+        """A message that could not join a running turn opens its own (MAG-1085): it no longer says it joined one."""
+        async with agent_session() as session:
+            await session.execute(
+                update(Message)
+                .where(Message.id == message_id)
+                .values(
+                    joined_turn_id=None,
+                    turn_status=TURN_RUNNING,
+                    turn_lease_until=lease_until,
+                    turn_screen_context=screen_context,
+                )
+            )
+            await session.commit()
+        return await self.get(message_id)
 
     async def finish_turn(self, message_id: str) -> None:
         """The turn answering this message is over: it is a message like any other again."""
