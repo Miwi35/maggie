@@ -111,8 +111,11 @@ class StreamingGateway:
         spoken: bool = False,
         in_car: bool = False,
         checkpoint: list | None = None,
+        steer: Callable[[bool], list[str]] | None = None,
     ) -> AsyncGenerator[dict, None]:
         """Stream AG-UI events for a chat message.
+
+        `steer` reads the messages the owner sends while the turn runs (MAG-1085, `LoopOptions.steer`).
 
         `checkpoint` is the calls a lost turn had started (MAG-872): the turn carries on from them, a call
         with no result closed as interrupted and never run again by the code.
@@ -221,6 +224,7 @@ class StreamingGateway:
             stopped=stopped,
             spoken=spoken or in_car,
             user_id=user_id,
+            steer=steer,
         )
 
         # Single message ID across all iterations so the frontend sees one message bubble
