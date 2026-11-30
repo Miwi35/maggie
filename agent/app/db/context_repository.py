@@ -114,6 +114,36 @@ class ContextRepository:
             await conn.execute(
                 text("ALTER TABLE agent_user_setting ADD COLUMN IF NOT EXISTS style_synthesized_at TIMESTAMPTZ")
             )
+            # MAG-1080 — every personal rule keeps its versions: the active one on the rule, the history in
+            # `agent_rule_version`, and the versions a turn ran with on its journal row. A rule written before
+            # starts at its version 1, by the owner, dated by its last change.
+            await conn.execute(text("ALTER TABLE skill ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1"))
+            await conn.execute(
+                text("ALTER TABLE instruction ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1")
+            )
+            await conn.execute(text("ALTER TABLE agent_journal_run ADD COLUMN IF NOT EXISTS versions JSONB"))
+            await conn.execute(
+                text(
+                    "INSERT INTO agent_rule_version "
+                    "(id, user_id, rule_kind, rule_key, version, snapshot, author, motivated_by, created_at) "
+                    "SELECT md5(random()::text || clock_timestamp()::text || s.name), NULL, 'skill', s.name, "
+                    "s.version, jsonb_build_object('description', s.description, 'tags', s.tags::jsonb, "
+                    "'content', s.content), 'owner', '[]'::jsonb, s.updated_at "
+                    "FROM skill s WHERE NOT EXISTS (SELECT 1 FROM agent_rule_version v "
+                    "WHERE v.rule_kind = 'skill' AND v.rule_key = s.name)"
+                )
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO agent_rule_version "
+                    "(id, user_id, rule_kind, rule_key, version, snapshot, author, motivated_by, created_at) "
+                    "SELECT md5(random()::text || clock_timestamp()::text || i.id), i.user_id, 'instruction', i.id, "
+                    "i.version, jsonb_build_object('content', i.content, 'kind', i.kind), 'owner', '[]'::jsonb, "
+                    "i.updated_at "
+                    "FROM instruction i WHERE NOT EXISTS (SELECT 1 FROM agent_rule_version v "
+                    "WHERE v.rule_kind = 'instruction' AND v.rule_key = i.id)"
+                )
+            )
 
     async def create(self, user_id: str, label: str) -> ConversationContext:
         async with agent_session() as session:

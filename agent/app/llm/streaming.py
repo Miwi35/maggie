@@ -17,6 +17,7 @@ from app.db.journal_repository import journal_repo
 from app.db.message_repository import message_repo
 from app.db.models import NOTHING_SAID, Message
 from app.domain.conversation.service import message_service
+from app.domain.rules import versions as rule_versions
 from app.domain.user.timezone import resolve_user_timezone
 from app.error_tracking import capture_error
 from app.llm.client import client_for
@@ -238,6 +239,8 @@ class StreamingGateway:
         tracer = TracingToolRouter(
             DelegationCheckedToolRouter(OriginToolRouter(self.tool_router, origin), self.client, origin=origin)
         )
+        # The rules the turn runs with, kept on its journal row under its id (MAG-1080).
+        versions = await rule_versions.active_versions(user_id)
         outcome = None
         failure: str | None = None
 
@@ -407,6 +410,8 @@ class StreamingGateway:
                 answer=answer,
                 outcome=outcome,
                 error=failure,
+                run_id=tracer.turn_id,
+                versions=versions,
             )
         )
 
@@ -427,6 +432,8 @@ class StreamingGateway:
         answer: str,
         outcome: LoopOutcome | None,
         error: str | None,
+        run_id: str | None = None,
+        versions: dict | None = None,
     ) -> None:
         """Keep the turn in the journal (MAG-995); a journal that cannot be written never reaches the turn."""
         if error is None and outcome is not None and outcome.failed:
@@ -443,6 +450,8 @@ class StreamingGateway:
                 usage=outcome.usage if outcome is not None else None,
                 model=model_for(CHAT),
                 error=error,
+                run_id=run_id,
+                versions=versions,
             )
         except Exception as exc:
             logger.warning(f"Could not keep the chat turn {user_msg_id} in the journal: {exc}")

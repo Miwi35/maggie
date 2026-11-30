@@ -9,6 +9,7 @@ import json
 import logging
 
 from app.db.instruction_model import InstructionKind
+from app.db.rule_version_model import AUTHOR_MAGGIE
 from app.domain.instructions.service import instruction_service
 from app.mcp.client import mcp_client
 
@@ -97,7 +98,9 @@ async def _create(arguments: dict, user_id: str, kind: str, text: str) -> tuple[
             instruction_kind = InstructionKind(raw_kind)
         except ValueError:
             return None, f"'instruction_kind' must be one of {[k.value for k in InstructionKind]}"
-        stored = await instruction_service.store(user_id, f"{text} ({PROVENANCE})", kind=instruction_kind)
+        stored = await instruction_service.store(
+            user_id, f"{text} ({PROVENANCE})", kind=instruction_kind, author=AUTHOR_MAGGIE
+        )
         return str(stored.to_dict()["id"]), None
     if created.get("error") or not target:
         return None, str(created.get("error") or "the API did not return an id")

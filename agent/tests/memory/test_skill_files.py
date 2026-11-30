@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.db.memory_index_repository import memory_outbox_repo
+from app.db.rule_version_model import RuleVersion
 from app.db.skill_model import Skill
 from app.db.skill_repository import skill_repo
 from app.api.e2e_routes import setup_e2e
@@ -49,6 +50,7 @@ def skills(memory_db, tmp_path):
     from app.db.memory_index_model import MemoryOutbox  # noqa: F401  (the table is made by memory_db)
 
     Skill.__table__.create(memory_db.kw["bind"])
+    RuleVersion.__table__.create(memory_db.kw["bind"])
 
     def open_session():
         return _SyncSessionAsAsync(memory_db())
@@ -58,7 +60,10 @@ def skills(memory_db, tmp_path):
     files = SkillFiles(bucket, tmp_path / "local", clock=clock, push_after_write=False)
     index = SkillIndex(store=files)
     index._publisher.publish = AsyncMock()
-    with patch("app.db.skill_repository.agent_session", open_session):
+    with (
+        patch("app.db.skill_repository.agent_session", open_session),
+        patch("app.db.rule_version_repository.agent_session", open_session),
+    ):
         yield Skills(files, index, bucket, tmp_path / "local")
 
 

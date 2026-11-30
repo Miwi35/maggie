@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, Enum, Index, String, Text
+from sqlalchemy import Column, DateTime, Enum, Index, Integer, String, Text
 
 from app.db.base import AgentBase
 
@@ -46,6 +46,8 @@ class Instruction(AgentBase):
         nullable=False,
         default=InstructionKind.PLANNING,
     )
+    # The instruction's active version (MAG-1080), its history in `agent_rule_version`.
+    version = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     updated_at = Column(
         DateTime(timezone=True),
@@ -60,6 +62,7 @@ class Instruction(AgentBase):
             "userId": self.user_id,
             "content": self.content,
             "kind": InstructionKind(self.kind).value if self.kind else InstructionKind.PLANNING.value,
+            "version": int(self.version or 1),
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "updatedAt": self.updated_at.isoformat() if self.updated_at else None,
         }

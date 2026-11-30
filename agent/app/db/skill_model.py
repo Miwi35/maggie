@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, String, Text
+from sqlalchemy import Column, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSON
 
 from app.db.base import AgentBase
@@ -17,6 +17,8 @@ class Skill(AgentBase):
     description = Column(Text, nullable=False, default="")
     tags = Column(JSON, nullable=False, default=list)
     content = Column(Text, nullable=False)
+    # The skill's active version (MAG-1080); the history, `agent_rule_version`, is what it is read back from.
+    version = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     updated_at = Column(
         DateTime(timezone=True),
