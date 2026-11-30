@@ -11,11 +11,11 @@ import json
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from app.config import settings
 from app.db.agent_engine import agent_session
-from app.db.journal_model import CHAT, COMPLETED, FAILED, PLANNING, PROACTION, JournalRun
+from app.db.journal_model import CHAT, COMPLETED, FAILED, NIGHT, PLANNING, PROACTION, JournalRun
 from app.redaction import redact, redact_event
 
 RESULT_MAX_CHARS = 2000  # a tool result is kept this long: enough to read the error or the first items
@@ -165,6 +165,7 @@ class JournalRepository:
                 model=(result or {}).get("model"),
                 release=_release(),
                 versions=(result or {}).get("versions"),
+                usage_by_model=(result or {}).get("usage_by_model"),
             )
         )
 
@@ -204,6 +205,7 @@ class JournalRepository:
                 model=(result or {}).get("model"),
                 release=_release(),
                 versions=(result or {}).get("versions"),
+                usage_by_model=(result or {}).get("usage_by_model"),
             )
         )
 
@@ -222,10 +224,12 @@ class JournalRepository:
         error: str | None = None,
         run_id: str | None = None,
         versions: dict | None = None,
+        usage_by_model: dict | None = None,
     ) -> JournalRun:
         """Keep one streamed chat turn (MAG-995): the owner's message that opened it, its calls, its answer.
 
-        `run_id` is the turn's id, `versions` the rule versions it ran with (MAG-1080)."""
+        `run_id` is the turn's id, `versions` the rule versions it ran with (MAG-1080), `usage_by_model` what each
+        model cost it (MAG-1084)."""
         usage = usage or {}
         return await self._store(
             JournalRun(
@@ -245,6 +249,33 @@ class JournalRepository:
                 model=model,
                 release=_release(),
                 versions=versions,
+                usage_by_model=usage_by_model,
+            )
+        )
+
+    async def record_night(
+        self,
+        user_id: str,
+        day: str,
+        started_at: datetime,
+        duration_ms: int,
+        summary: str | None,
+        usage_by_model: dict | None,
+    ) -> JournalRun:
+        """Keep one night pass of the memory once it ended (MAG-1084): its account line, and what all its ticks cost."""
+        return await self._store(
+            JournalRun(
+                user_id=user_id,
+                kind=NIGHT,
+                status=COMPLETED,
+                day=day,
+                started_at=started_at,
+                duration_ms=duration_ms,
+                summary=summary,
+                input_tokens=sum(int(kept.get("input", 0)) for kept in (usage_by_model or {}).values()),
+                output_tokens=sum(int(kept.get("output", 0)) for kept in (usage_by_model or {}).values()),
+                release=_release(),
+                usage_by_model=usage_by_model,
             )
         )
 
@@ -258,13 +289,6 @@ class JournalRepository:
         async with agent_session() as session:
             result = await session.execute(query.order_by(JournalRun.started_at.desc()))
             return list(result.scalars().all())
-
-    async def purge(self, before: datetime) -> int:
-        """Remove every run started before `before`; how many went."""
-        async with agent_session() as session:
-            result = await session.execute(delete(JournalRun).where(JournalRun.started_at < before))
-            await session.commit()
-            return int(result.rowcount or 0)
 
 
 journal_repo = JournalRepository()

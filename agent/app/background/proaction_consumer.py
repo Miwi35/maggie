@@ -156,14 +156,16 @@ async def execute_proaction(gateway: LLMGateway, proaction: Proaction, *, dry_ru
             # The owner's sentence, written by the code; the model only prepares tomorrow (MAG-958), unseen.
             result_is_digest = False
             bilan_day = started_at.astimezone(await resolve_user_timezone(proaction.user_id)).date()
-            prepared_calls: list[dict] = []
+            prepared: dict = {}
             try:
-                prepared_calls = (await prepare_bilan(gateway, proaction.user_id, bilan_day)).get("tool_calls") or []
+                prepared = await prepare_bilan(gateway, proaction.user_id, bilan_day)
             except Exception as e:
                 logger.warning(f"Could not prepare the review of proaction {proaction_id}: {e}")
             result = {
                 "response": BILAN_AVAILABLE,
-                "tool_calls": prepared_calls,
+                "tool_calls": prepared.get("tool_calls") or [],
+                # What preparing tomorrow cost, kept on the run (MAG-1084).
+                "usage_by_model": prepared.get("usage_by_model"),
                 "context_id": await gateway.proaction_context(BILAN_AVAILABLE, proaction.user_id),
             }
         else:

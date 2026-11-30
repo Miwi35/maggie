@@ -1,6 +1,7 @@
 """AG-UI streaming gateway for token-by-token chat responses."""
 
 import asyncio
+import functools
 import hashlib
 import logging
 import time
@@ -32,6 +33,7 @@ from app.llm.questions import asked_question, blocks_of
 from app.llm.tool_blocks import close_interrupted, record, record_partial
 from app.llm.tools import ToolRouter
 from app.llm.web_search import WEB_SEARCH_TOOL, with_web_search
+from app.metrics import current_turn_usage, turn_usage
 from app.policy.checker import DelegationCheckedToolRouter
 from app.policy.origin import OriginToolRouter, owner_message_origin
 from app.runtime.loop import (
@@ -69,6 +71,19 @@ def answer_message_id(user_msg_id: str) -> str:
     return hashlib.sha1(f"answer:{user_msg_id}".encode()).hexdigest()[:26]
 
 
+def _counted(stream: Callable[..., AsyncGenerator[dict, None]]) -> Callable[..., AsyncGenerator[dict, None]]:
+    """Every model call of a streamed turn counts in its usage (MAG-1084), the router's and the checker's included."""
+
+    @functools.wraps(stream)
+    async def counted(*args, **kwargs) -> AsyncGenerator[dict, None]:
+        with turn_usage():
+            async with aclosing(stream(*args, **kwargs)) as events:
+                async for event in events:
+                    yield event
+
+    return counted
+
+
 class StreamingGateway:
     """Claude API gateway with AG-UI streaming event emission."""
 
@@ -99,6 +114,7 @@ class StreamingGateway:
         resolution = await self._resolve_context(message, user_id, user_msg_id, contexts=threads)
         return resolution, (with_routed(threads, resolution) if threads is not None else None)
 
+    @_counted
     async def chat_stream(
         self,
         message: str,
@@ -412,6 +428,7 @@ class StreamingGateway:
                 error=failure,
                 run_id=tracer.turn_id,
                 versions=versions,
+                usage_by_model=current_turn_usage(),
             )
         )
 
@@ -434,6 +451,7 @@ class StreamingGateway:
         error: str | None,
         run_id: str | None = None,
         versions: dict | None = None,
+        usage_by_model: dict | None = None,
     ) -> None:
         """Keep the turn in the journal (MAG-995); a journal that cannot be written never reaches the turn."""
         if error is None and outcome is not None and outcome.failed:
@@ -452,6 +470,7 @@ class StreamingGateway:
                 error=error,
                 run_id=run_id,
                 versions=versions,
+                usage_by_model=usage_by_model,
             )
         except Exception as exc:
             logger.warning(f"Could not keep the chat turn {user_msg_id} in the journal: {exc}")

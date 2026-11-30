@@ -9,6 +9,9 @@ from app.db.base import AgentBase
 PLANNING = "planning"
 PROACTION = "proaction"
 CHAT = "chat"
+NIGHT = "night"
+# The evening review's runs (the trace it reads is the chat's); listed by GET /activity when there are any.
+REVIEW = "review"
 
 COMPLETED = "completed"
 FAILED = "failed"
@@ -18,11 +21,12 @@ class JournalRun(AgentBase):
     """One run of the daily planning or of a proaction, kept to explain what Maggie did on her own (MAG-688).
 
     Before it, the planning's output went to the logs only and a failed proaction kept its error alone:
-    nobody could tell why a digest did not come, or came wrong. Purged past
-    `proaction_journal_retention_days`.
+    nobody could tell why a digest did not come, or came wrong. Kept without limit (MAG-1084): the owner watches how
+    Maggie's behaviour changes over time.
 
     A streamed chat turn is kept here too (`chat`, MAG-995): the trace the evening review reads. The admin's
-    journal screen shows the plannings and proactions alone.
+    journal screen shows the plannings and proactions alone. So is each night pass of the memory (`night`, MAG-1084),
+    written once it ends.
     """
 
     __tablename__ = "agent_journal_run"
@@ -30,7 +34,7 @@ class JournalRun(AgentBase):
 
     id = Column(String(32), primary_key=True, default=lambda: uuid.uuid4().hex)
     user_id = Column(String(36), nullable=False)
-    kind = Column(String(16), nullable=False)  # planning, proaction, chat
+    kind = Column(String(16), nullable=False)  # planning, proaction, chat, night
     status = Column(String(16), nullable=False)  # completed, failed
     # The day planned, on the user's wall clock; for a proaction, the day it ran.
     day = Column(String(10), nullable=False)
@@ -59,6 +63,9 @@ class JournalRun(AgentBase):
     # The rules the run ran with (MAG-1080): {"skills": {name: version}, "instructions": {id: version}}, read at its
     # start. The run's id is its turn's (`TracingToolRouter.turn_id`), the motive its rule writes name.
     versions = Column(JSONB, nullable=True)
+    # What each model the run spoke to cost it (MAG-1084): {model: {input, output, cacheRead, cacheWrite, costUsd}},
+    # the checker's, the recall's and the review's calls included. Null on the runs kept before the column existed.
+    usage_by_model = Column(JSONB, nullable=True)
 
     def to_dict(self) -> dict:
         return {
@@ -82,4 +89,5 @@ class JournalRun(AgentBase):
             "messageId": self.message_id,
             "release": self.release,
             "versions": self.versions,
+            "usageByModel": self.usage_by_model,
         }

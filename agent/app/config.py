@@ -123,8 +123,8 @@ class Settings(BaseSettings):
     # The morning digest and the evening review laid down by the planning cycle (MAG-787). Off on the e2e stack,
     # whose seeded accounts would get them in every journey: a journey lays them down with POST /e2e/rendezvous.
     daily_rendezvous_enabled: bool = True
-    # The journal of the plannings and proaction runs (MAG-688) keeps this many days, then is purged.
-    proaction_journal_retention_days: int = 30
+    # The dollars-to-euros rate the activity journal (MAG-1084) applies when it is read: the costs are kept in dollars.
+    llm_eur_per_usd: float = 0.92
 
     # Agent
     agent_name: str = "Maggie"
