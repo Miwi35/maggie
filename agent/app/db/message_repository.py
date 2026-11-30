@@ -193,13 +193,18 @@ class MessageRepository:
     async def open_turn(
         self, message_id: str, lease_until: datetime, screen_context: str | None = None
     ) -> Message | None:
-        """A message that could not join a running turn opens its own (MAG-1085): it no longer says it joined one."""
+        """A message that could not join a running turn opens its own (MAG-1085): it no longer says it joined one.
+
+        Dated now: the turn it joined may have stored its answer since, and a history stops at a message an
+        answer follows (MAG-344) — this turn must read that answer.
+        """
         async with agent_session() as session:
             await session.execute(
                 update(Message)
                 .where(Message.id == message_id)
                 .values(
                     joined_turn_id=None,
+                    created_at=datetime.now(UTC),
                     turn_status=TURN_RUNNING,
                     turn_lease_until=lease_until,
                     turn_screen_context=screen_context,

@@ -129,6 +129,14 @@ async def test_a_message_joined_at_the_final_answer_gets_one_more_step():
     assert inbox.closed
 
 
+async def test_a_blank_final_step_is_not_sent_back_before_the_joined_message():
+    inbox = _Inbox(["Plutôt mardi"])
+
+    requests, _ = await _streamed_requests([_ends(_text(" ")), _ends(_text("Mardi, donc."))], inbox)
+
+    assert [message["role"] for message in requests[1]["messages"]] == ["user", "user"]
+
+
 async def test_no_more_step_is_given_when_the_budget_is_spent():
     inbox = _Inbox(["Plutôt mardi"])
 

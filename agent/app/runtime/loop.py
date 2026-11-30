@@ -571,7 +571,8 @@ async def run_loop(
                 if options.steer is not None and iteration < options.max_iterations - 1:
                     joined = options.steer(True)
                     if joined:
-                        if response.content:
+                        # As `ClaimGuard.send_back`: the API refuses an assistant message of blank text.
+                        if answer_text(response.content).strip():
                             messages.append({"role": "assistant", "content": response.content})
                         messages.append({"role": "user", "content": _steered(joined)})
                         continue

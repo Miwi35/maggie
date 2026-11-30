@@ -186,6 +186,12 @@ class TestAMessageDuringATurn:
         assert await message_repo.get(answer_message_id(left.id)) is not None
         republished = [call.args[1] for call in chat_db.chat_published.await_args_list if call.args[1]["id"] == left.id]
         assert [p.get("joinedTurnId") for p in republished] == [turn.id, None]
+        # Its turn reads the answer the turn it joined gave meanwhile.
+        assert await build_history(USER, current_message_id=left.id) == [
+            {"role": "user", "content": ASKED},
+            {"role": "assistant", "content": "Mardi, donc."},
+            {"role": "user", "content": JOINED},
+        ]
 
     async def test_a_stop_drops_the_messages_left_to_join(self, chat_db, runner):
         gateway = HeldGateway()
