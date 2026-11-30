@@ -572,6 +572,11 @@ web:
       - 'agent/app/background/scheduler.py'
       - 'agent/app/db/journal_*.py'
       - 'agent/fixtures/fake-llm/06-planning-journal.yaml'
+  e2e/web/tests/agent-rule-versions.spec.ts:
+    areas: [settings]
+    paths:
+      - 'agent/app/api/rule_routes.py'
+      - 'agent/app/db/rule_version_*.py'
   e2e/web/tests/agent-bank-statement.spec.ts:
     areas: [chat, finance]
     paths:
