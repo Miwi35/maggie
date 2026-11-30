@@ -201,10 +201,20 @@ class TestTheGuard:
 
         assert guard.review("Oui, je vous rappellerai à 16h05.") is Verdict.ACCEPT
 
-    @pytest.mark.parametrize("listed", [[], [{"id": "pro-1", "status": "completed"}]])
-    def test_no_pending_reminder_listed_does_not(self, listed):
+    def test_a_pending_series_listed_backs_the_claim(self):
         guard = ClaimGuard(OFFERED)
-        guard.record("list_proactions", json.dumps({"proactions": listed, "count": len(listed)}))
+        listed = {"proactions": [], "series": [{"id": "ser-1", "status": "pending"}], "count": 0}
+        guard.record("list_proactions", json.dumps(listed))
+
+        assert guard.review("Oui, je vous rappellerai chaque vendredi à 18h.") is Verdict.ACCEPT
+
+    @pytest.mark.parametrize(
+        "listed, series",
+        [([], []), ([{"id": "pro-1", "status": "completed"}], []), ([], [{"id": "ser-1", "status": "cancelled"}])],
+    )
+    def test_no_pending_reminder_listed_does_not(self, listed, series):
+        guard = ClaimGuard(OFFERED)
+        guard.record("list_proactions", json.dumps({"proactions": listed, "series": series, "count": len(listed)}))
 
         assert guard.review(FALSE_CLAIM) is Verdict.RETRY
 

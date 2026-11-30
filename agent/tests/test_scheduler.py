@@ -691,6 +691,12 @@ class TestDailyPlanningPrompt:
         assert 'list_proactions avec from="2026-10-14" et to="2026-10-14"' in prompt
         assert "sans recréer celles qui existent déjà" in prompt
 
+    def test_it_counts_the_occurrences_of_a_series_as_existing(self):
+        prompt = scheduler.daily_planning_prompt(date(2026, 10, 14))
+
+        assert "occurrences des séries comprises" in prompt
+        assert "une occurrence de série comprise" in prompt
+
     async def test_the_day_is_the_user_s_own(self, monkeypatch):
         # 23:30 UTC on the 13th is already the 14th in Paris.
         monkeypatch.setattr(scheduler, "resolve_user_timezone", AsyncMock(return_value=ZoneInfo("Europe/Paris")))

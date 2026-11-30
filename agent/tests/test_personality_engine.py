@@ -422,6 +422,11 @@ class TestPromptOnADiet:
 
         assert len(shipped["system_prompt"]) <= 20000
 
+    async def test_the_base_prompt_sends_a_run_with_no_condition_to_a_series(self, prompt):
+        assert "SOUS CONDITION" in prompt.replace("sous condition", "SOUS CONDITION")
+        assert "schedule_proaction avec rrule" in prompt
+        assert "UNE série" in prompt
+
     async def test_the_register_is_set_once(self, prompt):
         assert prompt.count("tu vouvoies") == 1
         assert "PRIORITAIRE" not in prompt

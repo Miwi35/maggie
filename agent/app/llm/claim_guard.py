@@ -166,8 +166,12 @@ def _lists_a_pending_one(result: str) -> bool:
     except (json.JSONDecodeError, TypeError):
         return False
     # The API answers `{"proactions": [...], "count": n}` (MAG-327).
-    listed = data.get("proactions") if isinstance(data, dict) else data
-    return isinstance(listed, list) and any(isinstance(p, dict) and p.get("status") == "pending" for p in listed)
+    # A recurring one comes back under `series` (MAG-974).
+    lists = [data.get("proactions"), data.get("series")] if isinstance(data, dict) else [data]
+    return any(
+        isinstance(listed, list) and any(isinstance(p, dict) and p.get("status") == "pending" for p in listed)
+        for listed in lists
+    )
 
 
 def _backs_a_reminder(tool_name: str, result: str, arguments: dict) -> bool:
