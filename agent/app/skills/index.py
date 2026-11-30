@@ -116,8 +116,9 @@ class SkillIndex:
     async def rebuild(self) -> None:
         """Reload the index from the table and the shipped files. Errors propagate: an unreadable store must not
         look like no skills."""
-        skills = await self.repo.list_all()
+        # The deployed files first: a table that cannot be read must not let a shipped skill be written.
         self.shipped = load_shipped(self.shipped_dir) if self.shipped_dir else {}
+        skills = await self.repo.list_all()
         entries = []
         for skill in skills:
             if skill.name in self.shipped:
