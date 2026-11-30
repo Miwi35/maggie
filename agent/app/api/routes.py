@@ -5,6 +5,7 @@ from app.api.chat_routes import router as chat_router
 from app.api.memory_routes import router as memory_router
 from app.api.message_routes import router as message_router
 from app.api.proaction_routes import router as proaction_router
+from app.api.rule_routes import router as rule_router
 from app.api.settings_routes import router as settings_router
 from app.api.skill_routes import router as skill_router
 from app.api.system_routes import router as system_router
@@ -20,3 +21,4 @@ router.include_router(proaction_router)
 router.include_router(settings_router)
 router.include_router(voice_router)
 router.include_router(skill_router)
+router.include_router(rule_router)

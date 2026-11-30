@@ -142,6 +142,11 @@
     ],
     [
       "GET",
+      "/rules/{kind}/{key}/versions",
+      null
+    ],
+    [
+      "GET",
       "/skills",
       null
     ],
@@ -247,6 +252,11 @@
     ],
     [
       "POST",
+      "/rules/{kind}/{key}/revert",
+      null
+    ],
+    [
+      "POST",
       "/skills",
       201
     ],
@@ -345,6 +355,8 @@
     "/proactions/{proaction_id}/execute",
     "/provider-status",
     "/questions/{question_id}/answer",
+    "/rules/{kind}/{key}/revert",
+    "/rules/{kind}/{key}/versions",
     "/skills",
     "/skills/{name}",
     "/smoke/history",
