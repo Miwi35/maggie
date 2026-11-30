@@ -589,6 +589,9 @@ web:
   e2e/web/tests/tasks-recurring-chat.spec.ts:
     areas: [calendar, chat]
     paths: [agent/fixtures/fake-llm/74-task-recurring.yaml]
+  e2e/web/tests/chat-inventory.spec.ts:
+    areas: [chat]
+    paths: [agent/fixtures/fake-llm/93-inventory.yaml, agent/app/skills/inventory.py]
   e2e/web/tests/proaction-series-chat.spec.ts:
     areas: [calendar, chat]
     paths: [agent/fixtures/fake-llm/74-proaction-series-budget.yaml]
