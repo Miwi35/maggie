@@ -11,17 +11,23 @@ renews its lease while it works, and a message whose lease has lapsed belongs to
 that is gone — it is taken up again if it is recent, and marked unanswered if it is not.
 A streamed turn keeps its tool calls on that message (`turn_blocks`, MAG-872): the one taken up again closes
 a call that never answered as interrupted instead of running it again.
+
+A message the owner sends while a turn of theirs runs joins it (MAG-1085): it goes into the turn's inbox, which the
+loop reads after each round of tools and before giving its final answer. The inbox closes when the answer is final;
+what is left in it when the turn ends gets its own turn, unless the owner stopped the turn.
 """
 
 import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncGenerator
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from app.config import settings
 from app.db.message_repository import message_repo
 from app.db.models import TURN_RUNNING, Message
+from app.domain.conversation.service import message_service
 from app.error_tracking import UNANSWERED_MESSAGE, capture_error, capture_signal
 from app.llm.image import ChatImage
 from app.llm.streaming import StreamingGateway, answer_message_id
@@ -48,6 +54,14 @@ def lease_deadline() -> datetime:
     return datetime.now(UTC) + LEASE
 
 
+@dataclass
+class _Inbox:
+    """The messages that joined a turn and that it has not read yet: `(message_id, text)`."""
+
+    texts: list[tuple[str, str]] = field(default_factory=list)
+    closed: bool = False
+
+
 class TurnRunner:
     """Runs the turns in the background and lets a response follow them."""
 
@@ -57,6 +71,10 @@ class TurnRunner:
         # The turns the user stopped (MAG-320): told apart from a shutdown, which hands the turn over.
         self._stopped: set[str] = set()
         self._sweeper: asyncio.Task | None = None
+        # Whose each running turn is, and the messages waiting to join it (MAG-1085).
+        self._users: dict[str, str] = {}
+        self._inbox: dict[str, _Inbox] = {}
+        self._shutting_down = False
 
     async def idle(self) -> None:
         """Wait until no turn is running — tests, and a clean shutdown."""
@@ -85,6 +103,8 @@ class TurnRunner:
         `carried_over` is what the turn this message replaces had already done (MAG-320).
         """
         queue: asyncio.Queue | None = asyncio.Queue() if follow else None
+        self._users[message_id] = user_id
+        self._inbox[message_id] = _Inbox()
         task = asyncio.create_task(
             self._run(
                 gateway,
@@ -131,6 +151,7 @@ class TurnRunner:
                 spoken=spoken,
                 in_car=in_car,
                 checkpoint=checkpoint,
+                steer=lambda closing: self._drain(message_id, closing),
             ):
                 if queue is not None:
                     queue.put_nowait(event)
@@ -148,8 +169,63 @@ class TurnRunner:
             capture_error(exc, message_id=message_id, user_id=user_id)
         finally:
             heartbeat.cancel()
+            inbox = self._inbox.pop(message_id, None)
+            self._users.pop(message_id, None)
             if queue is not None:
                 queue.put_nowait(_END)
+            # A message the turn did not read is answered like any other; after a stop, it is dropped.
+            if inbox is not None and inbox.texts and message_id not in self._stopped:
+                await self._answer_left(gateway, user_id, inbox.texts)
+
+    def running_turn(self, user_id: str) -> str | None:
+        """The message whose turn this process runs for the user and that a new message may still join."""
+        for message_id, owner in reversed(self._users.items()):
+            if owner == user_id and self._can_join(message_id):
+                return message_id
+        return None
+
+    def join(self, turn_message_id: str, message_id: str, text: str) -> bool:
+        """Put the message into the turn's inbox; `False` when the turn no longer reads it.
+
+        No `await` here: nothing can close the inbox between the check and the append.
+        """
+        if not self._can_join(turn_message_id):
+            return False
+        self._inbox[turn_message_id].texts.append((message_id, text))
+        return True
+
+    def _can_join(self, message_id: str) -> bool:
+        inbox = self._inbox.get(message_id)
+        task = self._tasks.get(message_id)
+        return (
+            inbox is not None
+            and not inbox.closed
+            and task is not None
+            and not task.done()
+            and message_id not in self._stopped
+        )
+
+    def _drain(self, message_id: str, closing: bool) -> list[str]:
+        """`LoopOptions.steer`: the texts received since the last read; closing with none closes the inbox."""
+        inbox = self._inbox.get(message_id)
+        if inbox is None:
+            return []
+        texts = [text for _, text in inbox.texts]
+        inbox.texts.clear()
+        if closing and not texts:
+            inbox.closed = True
+        return texts
+
+    async def _answer_left(self, gateway: StreamingGateway, user_id: str, left: list[tuple[str, str]]) -> None:
+        for message_id, text in left:
+            try:
+                opened = await message_service.open_turn(message_id, lease_deadline())
+            except Exception as exc:
+                logger.warning(f"Could not open the turn of {message_id}, left by the turn it joined: {exc}")
+                continue
+            # Shutting down, the lease lapses and the next process takes the message up.
+            if opened is not None and not self._shutting_down:
+                self.start(gateway, user_id=user_id, message_id=message_id, message=text, follow=False)
 
     async def stop(self, message_id: str) -> bool:
         """Cancel the turn answering `message_id`, and wait until it has wound down (MAG-320).
@@ -260,6 +336,7 @@ class TurnRunner:
 
     async def shutdown(self) -> None:
         """Stop the turns this process runs and hand their messages over at once."""
+        self._shutting_down = True
         if self._sweeper is not None:
             self._sweeper.cancel()
             with contextlib.suppress(asyncio.CancelledError):

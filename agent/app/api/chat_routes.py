@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import AsyncGenerator
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -150,6 +151,9 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
 
     The turn runs in the background and this response only follows it: a client that
     leaves does not cancel the answer, which is stored and published all the same (MAG-344).
+
+    A message sent while a turn of the user's runs joins that turn (MAG-1085): it opens none, and this
+    response only says so — the answer comes on the stream of the running turn.
     """
     # The screen the assistant was summoned from reaches the model, not the message that
     # is stored and published — this is the route the overlay streams on (MAG-30).
@@ -178,16 +182,31 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
                 # not a second message, not a second turn — this response follows the first.
                 logger.info(f"Message {received.id} repeated without its key: not answered twice")
         if received is None:
+            # A picture, an answer to a card or a correction is a message of its own, never a precision.
+            joinable = request.image is None and request.in_reply_to is None and not request.replaces
+            turn_id = turn_runner.running_turn(user_id) if joinable else None
             try:
-                user_msg = await message_service.create(
-                    user_id=user_id,
-                    role="user",
-                    content=said,
-                    client_key=key,
-                    turn_lease_until=lease_deadline(),
-                    turn_screen_context=screen,
-                    has_image=request.image is not None,
-                )
+                if turn_id is not None:
+                    turn_msg = await message_repo.get(turn_id)
+                    user_msg = await message_service.create(
+                        user_id=user_id,
+                        role="user",
+                        content=said,
+                        context_id=turn_msg.context_id if turn_msg is not None else None,
+                        client_key=key,
+                        joined_turn_id=turn_id,
+                        announce=False,
+                    )
+                else:
+                    user_msg = await message_service.create(
+                        user_id=user_id,
+                        role="user",
+                        content=said,
+                        client_key=key,
+                        turn_lease_until=lease_deadline(),
+                        turn_screen_context=screen,
+                        has_image=request.image is not None,
+                    )
             except IntegrityError:
                 # The same key, twice at once: the other request won, and owns the turn.
                 received = await message_repo.find_by_client_key(user_id, key) if key else None
@@ -195,17 +214,26 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
                     raise
                 logger.info(f"Message {received.id} already received under key {key}: not answered twice")
             else:
-                events = turn_runner.start(
-                    container.streaming_gateway,
-                    user_id=user_id,
-                    message_id=user_msg.id,
-                    message=said,
-                    screen_context=screen,
-                    image=request.image,
-                    carried_over=carried_over,
-                    spoken=request.spoken,
-                    in_car=request.in_car,
-                )
+                if turn_id is not None and turn_runner.join(turn_id, user_msg.id, said):
+                    logger.info(f"Message {user_msg.id} joins the turn answering {turn_id}")
+                    await message_service.announce(user_msg)
+                    events = _joined(user_msg.id, turn_id)
+                else:
+                    if turn_id is not None:
+                        # The turn closed while the message was stored: it opens its own, as before.
+                        user_msg = await message_repo.open_turn(user_msg.id, lease_deadline(), screen)
+                        await message_service.announce(user_msg)
+                    events = turn_runner.start(
+                        container.streaming_gateway,
+                        user_id=user_id,
+                        message_id=user_msg.id,
+                        message=said,
+                        screen_context=screen,
+                        image=request.image,
+                        carried_over=carried_over,
+                        spoken=request.spoken,
+                        in_car=request.in_car,
+                    )
     if received is not None:
         events = turn_runner.replay(user_id, received)
 
@@ -218,6 +246,14 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+async def _joined(message_id: str, turn_message_id: str) -> AsyncGenerator[dict, None]:
+    """The response to a message that joined a running turn (MAG-1085): no turn of its own, no answer here."""
+    yield {"type": "RUN_STARTED", "runId": message_id}
+    joined = {"messageId": message_id, "turnMessageId": turn_message_id}
+    yield {"type": "CUSTOM", "name": "joined_turn", "value": joined}
+    yield {"type": "RUN_FINISHED", "runId": message_id}
 
 
 def _image_note(image: ChatImage | None) -> str:
@@ -256,6 +292,9 @@ async def chat_interrupt(request: InterruptRequest, user_id: str = Depends(get_c
     # its answer: a turn still running (it outlives the stream) then finds the row taken and
     # stores nothing, instead of leaving the full answer beside the interrupted one.
     question = await message_repo.find_last(user_id, role="user")
+    # A message that joined a turn is answered by that turn (MAG-1085): the stop is aimed at it.
+    if question is not None and question.joined_turn_id:
+        question = await message_repo.get(question.joined_turn_id) or question
     if message_id is None and question is not None:
         message_id = answer_message_id(question.id)
 

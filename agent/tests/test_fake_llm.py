@@ -48,6 +48,7 @@ from app.llm.streaming import StreamingGateway
 from app.llm.time_tool import run_date_time
 from app.llm.tool_blocks import record
 from app.memory.agent_memory import MemoryBlocks
+from app.runtime.loop import STEER_PREFIX
 from tests.prompt_helpers import system_prompt_with
 
 
@@ -591,6 +592,31 @@ class TestMatching:
 
         assert first.content[0].name == "list_routines"
         assert second.content[0].input == {"id": "01JBQF3KQXW8Z7P4M5R6T9VNCE"}
+
+    async def test_results_matches_reads_a_text_joined_to_a_round(self):
+        """07s-steer-sport-evening.yaml (MAG-1085): a message joined during the turn follows the tool results."""
+        client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
+        question = "Trouve-moi une séance de sport cette semaine, en fin de journée"
+
+        answer = await client.messages.create(
+            model="fake",
+            max_tokens=1024,
+            system="Tu es Maggie.",
+            tools=[{"name": "date_time"}],
+            messages=[
+                {"role": "user", "content": question},
+                {"role": "assistant", "content": [{"type": "tool_use", "id": "t0", "name": "date_time", "input": {}}]},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "tool_result", "tool_use_id": "t0", "content": "lundi 30 novembre 2026, 09:00"},
+                        {"type": "text", "text": f"{STEER_PREFIX}Plutôt mardi"},
+                    ],
+                },
+            ],
+        )
+
+        assert text_of(answer) == "Entendu, je vous la cale mardi en fin de journée."
 
     async def test_the_meal_scenario_looks_it_up_by_title_then_moves_it_on_the_id_found(self):
         """97-move-meal-by-name.yaml (MAG-639): `manage_meals list` with a query and no dates, then `update` on the id found."""

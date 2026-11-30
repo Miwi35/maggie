@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 
 ITERATION_LIMIT_MESSAGE = "Je me suis perdue en route, je n'ai rien enregistré. Vous me redonnez le point de départ ?"
 STREAM_SOURCE = "chat_stream"
+# How a message the owner sent while the turn ran reaches the model (MAG-1085).
+STEER_PREFIX = "[Message reçu pendant que vous travailliez] "
 
 
 def _identity(text: str) -> str:
@@ -77,6 +79,9 @@ class LoopOptions:
     spoken: bool = False
     # What may run beside the other reads of its round (MAG-994); anything else runs alone, in the order asked.
     reads: Callable[[str, dict], bool] = is_read_only
+    # Streamed only: the messages the owner sent during the turn (MAG-1085). `steer(closing)` returns their texts and,
+    # when `closing` and none came, closes the inbox: a message arriving after that opens its own turn.
+    steer: Callable[[bool], list[str]] | None = None
 
     @classmethod
     def blocking(
@@ -119,6 +124,7 @@ class LoopOptions:
         clean_text: Callable[[str], str] = _identity,
         stopped: Callable[[], bool] | None = None,
         spoken: bool = False,
+        steer: Callable[[bool], list[str]] | None = None,
     ) -> "LoopOptions":
         return cls(
             model=model,
@@ -133,7 +139,12 @@ class LoopOptions:
             clean_text=clean_text,
             stopped=stopped,
             spoken=spoken,
+            steer=steer,
         )
+
+
+def _steered(texts: list[str]) -> list[dict]:
+    return [{"type": "text", "text": f"{STEER_PREFIX}{text}"} for text in texts]
 
 
 @dataclass
@@ -527,16 +538,20 @@ async def run_loop(
                 if streak.gave_up():
                     tool_results.append(streak.note(options.user_id, source))
                     stop_tools = True
+                # Streamed, the question is the one of this round; blocking, any of the turn.
+                question = (
+                    options.ends_turn(state.round_calls if streamed else tool_calls) if options.ends_turn else None
+                )
+                # What the owner said meanwhile follows the results it may change (MAG-1085). Not on a round
+                # that ends on a question: nothing would read it, and the message gets its own turn instead.
+                if options.steer is not None and not question:
+                    tool_results.extend(_steered(options.steer(False)))
                 messages.append({"role": "user", "content": tool_results})
                 # The same round, as plain data this time: `response.content` holds the SDK's own
                 # block objects, which no column can store.
                 state.blocks.extend(record(state.round_calls))
                 yield RoundEnded(state.round_calls)
 
-                # Streamed, the question is the one of this round; blocking, any of the turn.
-                question = (
-                    options.ends_turn(state.round_calls if streamed else tool_calls) if options.ends_turn else None
-                )
                 if question:
                     # The turn ends on the question: the owner's answer is what Maggie waits for (MAG-717).
                     state.answer = question["text"]
@@ -551,6 +566,16 @@ async def run_loop(
                     logger.warning("Action announced, nothing backs it: sending the model back")
                     guard.send_back(messages, response.content)
                     continue
+                # A message sent while this answer was written gets one more step rather than being lost; with no
+                # step left, or none sent, the inbox closes and a later message opens its own turn (MAG-1085).
+                if options.steer is not None and iteration < options.max_iterations - 1:
+                    joined = options.steer(True)
+                    if joined:
+                        # As `ClaimGuard.send_back`: the API refuses an assistant message of blank text.
+                        if answer_text(response.content).strip():
+                            messages.append({"role": "assistant", "content": response.content})
+                        messages.append({"role": "user", "content": _steered(joined)})
+                        continue
                 # The pages the answer cites, as one last line: text is what the clients show, store and
                 # send back to the model at the next turn (MAG-384).
                 sources = missing_sources(answer, response.content)

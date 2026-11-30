@@ -72,7 +72,9 @@ first turn has no result yet). It is a regex on the tool results since the last 
 groups feed `\1` ahead of the other two, and a result without it falls back to them. Results are
 Python reprs of the API's JSON, so separate the keys with `\W+`, and end the pattern on the
 next key so that « Grand verre d'eau (essai 1) » is not taken for « Grand verre d'eau ».
-`55-routine-check.yaml` does it; a typo'd pattern is refused at load like the others.
+`55-routine-check.yaml` does it; a typo'd pattern is refused at load like the others. A message the owner sends
+while the turn runs (MAG-1085) joins the round as a text block after the tool results, so `results_matches` reads it
+too: `07s-steer-sport-evening.yaml` takes the day from it.
 
 A scenario needing an id it can capture from neither has no way to get one: write the id
 into what the journey *says*. The sentence then reads oddly for a human, which

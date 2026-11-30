@@ -109,6 +109,8 @@ class ContextRepository:
             await conn.execute(text("ALTER TABLE agent_message ADD COLUMN IF NOT EXISTS screen VARCHAR(16)"))
             # MAG-717 — what a message shows besides its text: a question with boxes, the card of a task.
             await conn.execute(text("ALTER TABLE agent_message ADD COLUMN IF NOT EXISTS ui_blocks JSONB"))
+            # MAG-1085 — a message that joined a running turn: the id of the message that turn answers.
+            await conn.execute(text("ALTER TABLE agent_message ADD COLUMN IF NOT EXISTS joined_turn_id VARCHAR(26)"))
             await conn.execute(
                 text("ALTER TABLE agent_user_setting ADD COLUMN IF NOT EXISTS style_synthesized_at TIMESTAMPTZ")
             )
