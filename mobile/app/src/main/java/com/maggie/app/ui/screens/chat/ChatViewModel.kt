@@ -343,6 +343,10 @@ class ChatViewModel(
      */
     fun sendMessage(text: String, screenContext: String? = null, image: ByteArray? = null, spoken: Boolean = false) {
         if (text.isBlank()) return
+        if (_uiState.value.answering && image == null && correction == null) {
+            steer(text)
+            return
+        }
         awaitingReply = true
         val key = java.util.UUID.randomUUID().toString()
         spokenReply = null
@@ -390,6 +394,53 @@ class ChatViewModel(
 
             val attached = image?.let { ChatImage.jpeg(it) }
             deliver(Attempt(text, screenContext?.takeIf { it.isNotBlank() }, key, anchor, userMessage.id, attached, replaces, spoken, inCar()))
+        }
+    }
+
+    /**
+     * A message sent while Maggie answers (MAG-1089): its bubble shows at once and the turn being
+     * followed is left alone — never [sendJob]. The server says whether the message joined that
+     * turn (`joined_turn`); if not, it opened a turn whose answer comes by the `chat` topic.
+     */
+    private fun steer(text: String) {
+        val key = java.util.UUID.randomUUID().toString()
+        val bubble = ChatMessage(
+            id = "$PENDING_PREFIX${System.currentTimeMillis()}",
+            role = "user",
+            content = text,
+            createdAt = java.time.Instant.now().toString(),
+        )
+        val anchor = _uiState.value.messages.lastOrNull { !it.id.startsWith(PENDING_PREFIX) }?.createdAt
+        runMessageIds += bubble.id
+        _uiState.value = _uiState.value.copy(messages = _uiState.value.messages + bubble, failure = null)
+        rebuildDisplayItems()
+        scrollToBottom(animate = true)
+
+        viewModelScope.launch {
+            val driving = inCar()
+            try {
+                val joined = repository.steerChat(text, key, driving) ?: return@launch
+                val messages = _uiState.value.messages
+                // The topic's echo may have given the bubble its stored id already.
+                val index = messages.indexOfFirst { it.id == bubble.id || it.id == joined.messageId }
+                if (index < 0) return@launch
+                val old = messages[index]
+                if (old.id in runMessageIds) runMessageIds += joined.messageId
+                _uiState.value = _uiState.value.copy(
+                    messages = messages.mapIndexed { i, m ->
+                        if (i == index) m.copy(id = joined.messageId, joinedTurnId = joined.turnMessageId) else m
+                    },
+                    thumbnails = _uiState.value.thumbnails.rekeyed(old.id, joined.messageId),
+                )
+                rebuildDisplayItems()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Steering message not sent: ${e::class.simpleName}: ${e.message}")
+                unanswered = Attempt(text, null, key, anchor, bubble.id, null, null, false, driving)
+                _uiState.value = _uiState.value.copy(failure = NO_ANSWER)
+                rebuildDisplayItems()
+            }
         }
     }
 
@@ -708,6 +759,8 @@ class ChatViewModel(
                 _uiState.value = _uiState.value.copy(agentState = AgentState.RETRYING)
                 rebuildDisplayItems()
             }
+            // Read by [steer] only: a turn's own stream never carries it.
+            is AgUiEvent.JoinedTurn -> Unit
             is AgUiEvent.Error -> {
                 // Not the end of the request: the answer may be stored, see [recoverReply].
                 Log.w(TAG, "Stream error: ${event.message}")
@@ -1499,7 +1552,15 @@ class ChatViewModel(
                                         ?.let { correction = it.copy(messageId = message.id) }
                                     current.mapIndexed { i, m ->
                                         // The echo's thread wins; the run's is what the bubble had.
-                                        if (i == pendingIndex) m.copy(id = message.id, contextId = message.contextId ?: m.contextId) else m
+                                        if (i == pendingIndex) {
+                                            m.copy(
+                                                id = message.id,
+                                                contextId = message.contextId ?: m.contextId,
+                                                joinedTurnId = message.joinedTurnId ?: m.joinedTurnId,
+                                            )
+                                        } else {
+                                            m
+                                        }
                                     }
                                 } else {
                                     current + message
@@ -1509,6 +1570,11 @@ class ChatViewModel(
                                 } else {
                                     _uiState.value.thumbnails
                                 },
+                            )
+                            rebuildDisplayItems()
+                        } else if (message.joinedTurnId != null && known.joinedTurnId != message.joinedTurnId) {
+                            _uiState.value = _uiState.value.copy(
+                                messages = current.map { if (it.id == message.id) it.copy(joinedTurnId = message.joinedTurnId) else it },
                             )
                             rebuildDisplayItems()
                         } else if (message.contextId != null && known.contextId != message.contextId) {

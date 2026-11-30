@@ -1,14 +1,15 @@
 # A precision sent while Maggie works (MAG-1085): the journey sends this sentence, then « Plutôt mardi » while
 # the first words stream. That message joins the running turn: the loop hands it to the model after the
 # `date_time` result, as a text block of the same round, and `results_matches` reads the day from it.
-# The first step is a dozen words at 400 ms each: a few seconds for the journey to send its precision.
+# The delay applies to each 24-character delta, not to each word: the first step (4 deltas) lasts 24 s,
+# the journey sends its precision about 10 s after the first message. The answer streams at once.
 name: steer-sport-evening
 description: Look for a sport session this week; the day comes from a message joined during the turn.
 
 match:
   user_matches: "séance de sport cette semaine, en fin de journée"
 
-stream_delay_ms: 400
+stream_delay_ms: 6000
 
 results_matches: 'Plutôt (\w+)'
 
@@ -17,4 +18,5 @@ turns:
     tools:
       - name: date_time
         input: {action: now}
-  - text: 'Entendu, je vous la cale \1 en fin de journée.'
+  - stream_delay_ms: 0
+    text: 'Entendu, je vous la cale \1 en fin de journée.'

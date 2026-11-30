@@ -30,6 +30,8 @@ data class ChatMessage(
     val audio: AudioAttachment? = null,
     /** The questions and task cards the message carries (MAG-717), in order; unknown kinds are not drawn. */
     val blocks: List<ChatBlock> = emptyList(),
+    /** The stored id of the answer this message joined, when it was sent while Maggie was answering (MAG-1085). */
+    val joinedTurnId: String? = null,
 ) {
     val isDecision: Boolean get() = role == DECISION_ROLE
 

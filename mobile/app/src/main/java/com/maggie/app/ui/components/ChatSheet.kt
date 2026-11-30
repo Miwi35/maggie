@@ -5,6 +5,11 @@ import android.util.DisplayMetrics
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -29,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -509,26 +513,48 @@ private fun ChatInputRow(
             shape = CircleShape,
         )
         Spacer(modifier = Modifier.width(8.dp))
-        if (uiState.answering) {
-            FilledIconButton(
-                onClick = viewModel::stop,
-                modifier = Modifier.testTag(UiTags.CHAT_STOP),
-                colors = IconButtonDefaults.filledIconButtonColors(),
+        ChatSendButtons(
+            answering = uiState.answering,
+            canSend = input.text.isNotBlank() && (uiState.answering || !isSending),
+            onStop = viewModel::stop,
+            onSend = {
+                viewModel.sendMessage(input.text)
+                input = TextFieldValue("")
+            },
+        )
+    }
+}
+
+/**
+ * « Arrêter » beside « Envoyer » while Maggie answers, « Envoyer » alone otherwise (MAG-1089):
+ * the field stays free during a turn, a message sent then joins it.
+ */
+@Composable
+internal fun ChatSendButtons(
+    answering: Boolean,
+    canSend: Boolean,
+    onStop: () -> Unit,
+    onSend: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (answering) {
+            OutlinedIconButton(
+                onClick = onStop,
+                modifier = Modifier.size(48.dp).testTag(UiTags.CHAT_STOP).semantics { contentDescription = "Arrêter Maggie" },
+                shape = CircleShape,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
             ) {
-                Icon(Icons.Default.Stop, contentDescription = "Arrêter")
+                Box(Modifier.size(14.dp).background(MaterialTheme.colorScheme.onSurface))
             }
-        } else {
-            FilledIconButton(
-                onClick = {
-                    viewModel.sendMessage(input.text)
-                    input = TextFieldValue("")
-                },
-                modifier = Modifier.testTag(UiTags.CHAT_SEND),
-                enabled = input.text.isNotBlank() && !isSending,
-                colors = IconButtonDefaults.filledIconButtonColors(),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Envoyer")
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        FilledIconButton(
+            onClick = onSend,
+            modifier = Modifier.testTag(UiTags.CHAT_SEND),
+            enabled = canSend,
+            colors = IconButtonDefaults.filledIconButtonColors(),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Envoyer")
         }
     }
 }

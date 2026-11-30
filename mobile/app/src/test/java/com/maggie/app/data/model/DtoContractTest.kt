@@ -85,6 +85,15 @@ class DtoContractTest {
     // Platform side only): this is the literal shape agent/app/db/models.py `audio_attachment`
     // writes in the history and on Mercure (MAG-685), so it proves the DTO's names, not the agent's.
     // The blocks are the shape agent/app/db/models.py writes for a message (MAG-717).
+    // The shape agent/app/db/models.py writes for a message that joined a turn (MAG-1085).
+    @Test
+    fun `an agent message carries joinedTurnId`() {
+        val body = """{"id":"m2","role":"user","content":"Plutôt jeudi","createdAt":"2026-11-30T08:00:00Z","joinedTurnId":"m1"}"""
+        val message = Json { ignoreUnknownKeys = true }.decodeFromString<ChatMessage>(body)
+
+        assertEquals("m1", message.joinedTurnId)
+    }
+
     @Test
     fun `a message reads its question and task blocks, and skips a block it does not know (MAG-717)`() {
         val body = """{"id":"m2","role":"assistant","content":"","createdAt":"2026-11-07T08:00:00Z","blocks":[

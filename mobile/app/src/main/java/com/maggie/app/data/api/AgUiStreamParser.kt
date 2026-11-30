@@ -102,6 +102,10 @@ object AgUiStreamParser {
                 attempt = value["attempt"]?.jsonPrimitive?.intOrNull ?: 1,
                 delaySeconds = value["delaySeconds"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
             )
+            "joined_turn" -> AgUiEvent.JoinedTurn(
+                messageId = value.str("messageId"),
+                turnMessageId = value.str("turnMessageId"),
+            )
             else -> {
                 Log.d(TAG, "Unknown custom event: $name")
                 null

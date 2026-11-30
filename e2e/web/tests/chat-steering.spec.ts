@@ -17,6 +17,8 @@ const FIRST_WORDS = /Je regarde vos soirées libres/
 const ANSWER = 'Entendu, je vous la cale jeudi en fin de journée.'
 
 test('a message sent during a turn joins it and the answer comes once', async ({ otherUser }) => {
+  // The first step lasts about 24 s (the phone needs the time), the answer then comes at once.
+  test.setTimeout(120_000)
   const { page } = otherUser
 
   // Under the chat lock, like chat-stop.spec.ts: an answer to another run of the account
@@ -42,7 +44,7 @@ test('a message sent during a turn joins it and the answer comes once', async ({
     await expect(chat.joinedTags).toHaveCount(joinedBefore + 1)
     await expect(chat.bubbles(PRECISION)).toHaveCount(1)
 
-    await expect(chat.bubbles(ANSWER)).toHaveCount(answersBefore + 1)
+    await expect(chat.bubbles(ANSWER)).toHaveCount(answersBefore + 1, { timeout: 45_000 })
     await expect(chat.stopButton).toBeHidden()
     await expect(chat.bubbles(ANSWER)).toHaveCount(answersBefore + 1)
   })

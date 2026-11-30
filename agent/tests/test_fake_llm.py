@@ -226,6 +226,19 @@ class TestParsing:
         assert set(slow) == {0.25}
         assert await waits("salut") == []
 
+    def test_a_turn_can_override_the_stream_delay(self):
+        scenario = parse_scenario(
+            {"stream_delay_ms": 600, "turns": [{"text": "slow"}, {"text": "fast", "stream_delay_ms": 0}]},
+            source="x.yaml",
+        )
+
+        assert [turn.stream_delay_ms for turn in scenario.turns] == [None, 0]
+
+    @pytest.mark.parametrize("value", [-1, "600", 1.5, True])
+    def test_a_bad_turn_stream_delay_is_refused_at_load(self, value):
+        with pytest.raises(ValueError, match="stream_delay_ms"):
+            parse_scenario({"turns": [{"text": "ok", "stream_delay_ms": value}]}, source="x.yaml")
+
     def test_stall_defaults_to_never(self):
         assert parse_scenario({"turns": [{"text": "ok"}]}, source="x.yaml").stall_after_deltas == 0
 

@@ -5,6 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -194,6 +200,7 @@ fun ChatMessageList(
                                 },
                             )
                         }
+                        if (item.message.role == "user" && item.message.joinedTurnId != null) JoinedTag()
                         blocks.forEach { block ->
                             when (block) {
                                 is QuestionBlock -> QuestionCard(
@@ -283,5 +290,28 @@ fun ChatFailureNotice(text: String, onRetry: () -> Unit, modifier: Modifier = Mo
         TextButton(onClick = onRetry, modifier = Modifier.testTag(UiTags.CHAT_RETRY)) {
             Text("Réessayer")
         }
+    }
+}
+
+/** « ✓ Pris en compte » under the owner's message that joined Maggie's turn (MAG-1089). */
+@Composable
+private fun JoinedTag() {
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag(UiTags.CHAT_JOINED),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Default.Check,
+            contentDescription = null,
+            modifier = Modifier.size(13.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = "Pris en compte",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

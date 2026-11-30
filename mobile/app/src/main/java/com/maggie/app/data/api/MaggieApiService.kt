@@ -201,11 +201,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
@@ -1832,6 +1834,28 @@ class MaggieApiService(
             if (e is ConnectException || e is UnknownHostException || e is ConnectTimeoutException) throw e
             // Anything later may have reached the agent, which stores the question before it answers.
             emit(AgUiEvent.Error("${e::class.simpleName}: ${e.message ?: "Stream error"}"))
+        }
+    }
+
+    /**
+     * Sends a message while Maggie answers (MAG-1085) and reads the reply only up to its first
+     * event after `RUN_STARTED`: a `joined_turn` says the message joined the turn being shown,
+     * anything else that it opens a turn of its own, whose answer comes by the `chat` topic.
+     * A network failure throws: the message may not have left.
+     */
+    suspend fun steerChat(message: String, idempotencyKey: String, inCar: Boolean = false): AgUiEvent.JoinedTurn? {
+        val response = client.post("$baseUrl/agent/chat/stream") {
+            waitForAgentStream()
+            contentType(ContentType.Application.Json)
+            setBody(AgentChatRequest(message = message, idempotency_key = idempotencyKey, in_car = inCar))
+        }
+        if (response.status.value != 200) throw IllegalStateException("POST chat/stream: HTTP ${response.status.value}")
+        val channel = response.bodyAsChannel()
+        try {
+            return AgUiStreamParser.parseStream(channel)
+                .firstOrNull { it !is AgUiEvent.RunStarted } as? AgUiEvent.JoinedTurn
+        } finally {
+            channel.cancel(null)
         }
     }
 

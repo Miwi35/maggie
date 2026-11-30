@@ -91,6 +91,8 @@ or non-integer value is refused at load. `41-dictated-long-story.yaml` uses it, 
 `41-dictated-interrupted-known.yaml` — `history_contains: coupé la parole` — proves
 the turn after an interruption was told about it.
 
+A turn may carry its own `stream_delay_ms`, which replaces the scenario's for that turn only (`07s-steer-sport-evening.yaml`: slow first step, prompt answer).
+
 **Answers that wait.** `stall_after_deltas: 4` makes the stream pause for 90 seconds
 after its fourth delta, so the answer cannot finish before a journey acts on it, however
 slow the emulator: a pace alone is a race. Default `0` (never); a negative or non-integer
