@@ -6,6 +6,7 @@ import anthropic
 from app.config import settings
 from app.domain.proactions.triage import KIND_CHECK
 from app.domain.proactions.verdict import VERDICT_TOOL_NAME, VerdictToolRouter
+from app.domain.rules import versions as rule_versions
 from app.domain.trips import is_silent_trip_run, trip_run_rules
 from app.domain.user.timezone import resolve_user_timezone
 from app.llm.blocked_tools import BlockedToolsRouter
@@ -195,6 +196,8 @@ class LLMGateway:
         tool_router = DryRunToolRouter(tool_router) if dry_run else tool_router
         # Each call timed, for the journal (MAG-995); `tool_calls` stays the loop's own record.
         tracer = TracingToolRouter(tool_router)
+        # The rules the run runs with, kept on its journal row under the turn's id (MAG-1080).
+        versions = await rule_versions.active_versions(user_id)
 
         model = model_for(run)
         try:
@@ -217,13 +220,27 @@ class LLMGateway:
             if not dry_run:
                 await self._alert_if_provider(e, user_id)
             # `error` tells the journal (MAG-688) the run failed, whatever the response says.
-            return {"response": f"AI service error: {e.message}", "tool_calls": [], "error": e.message}
+            return {
+                "response": f"AI service error: {e.message}",
+                "tool_calls": [],
+                "error": e.message,
+                "turn_id": tracer.turn_id,
+                "versions": versions,
+            }
         except anthropic.APIConnectionError as e:
             logger.error(f"Proaction connection error: {e}")
-            return {"response": "Unable to reach the AI service.", "tool_calls": [], "error": str(e)}
+            return {
+                "response": "Unable to reach the AI service.",
+                "tool_calls": [],
+                "error": str(e),
+                "turn_id": tracer.turn_id,
+                "versions": versions,
+            }
 
         result["model"] = model
         result["trace"] = tracer.calls
+        result["turn_id"] = tracer.turn_id
+        result["versions"] = versions
         if dry_run:
             result["dry_run"] = True
             result["simulated_tools"] = tool_router.simulated

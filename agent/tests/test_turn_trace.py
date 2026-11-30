@@ -171,3 +171,92 @@ class TestAChatTurnIsKept:
         text = "".join(e.get("delta", "") for e in events if e["type"] == "TEXT_MESSAGE_CONTENT")
         assert text == "De la farine, et rien à l'agenda."
         assert "journal down" in caplog.text
+
+
+VERSIONS = {"skills": {"rappel-livraison": 3}, "instructions": {"ins-1": 2}}
+
+
+class TestATurnKeepsItsIdAndItsRuleVersions:
+    """The turn's id is its journal row's, the motive its rule writes name; its row keeps the versions it ran with
+    (MAG-1080)."""
+
+    async def test_current_turn_id_is_set_only_during_a_call(self):
+        from app.runtime.trace import current_turn_id
+
+        seen: list = []
+
+        async def call_tool(name, arguments, **kwargs):
+            seen.append(current_turn_id())
+            return "ok"
+
+        router = MagicMock()
+        router.call_tool = call_tool
+        tracer = TracingToolRouter(router)
+
+        assert current_turn_id() is None
+        await tracer.call_tool("get_events", {})
+
+        assert len(tracer.turn_id) == 32
+        assert seen == [tracer.turn_id]
+        assert current_turn_id() is None
+
+    async def test_a_chat_turn_is_journaled_under_its_turn_id_with_the_active_versions(self, journal_db):
+        tracers: list[TracingToolRouter] = []
+
+        class Recording(TracingToolRouter):
+            def __init__(self, router):
+                super().__init__(router)
+                tracers.append(self)
+
+        with (
+            patch("app.llm.streaming.TracingToolRouter", Recording),
+            patch("app.domain.rules.versions.active_versions", AsyncMock(return_value=VERSIONS)),
+        ):
+            await _turn(_two_calls_gateway())
+
+        [run] = await _chat_runs()
+        [tracer] = tracers
+        assert run.id == tracer.turn_id
+        assert run.to_dict()["versions"] == VERSIONS
+
+    async def test_a_proaction_and_a_planning_keep_their_turn_id_and_versions(self, journal_db):
+        from tests.test_journal import PLANNING_RESULT, _execute, _gateway
+        from app.background import scheduler
+
+        paris = AsyncMock(return_value=ZoneInfo("Europe/Paris"))
+        with (
+            patch("app.background.proaction_consumer.resolve_user_timezone", paris),
+            patch.object(scheduler, "resolve_user_timezone", paris),
+            patch.object(scheduler, "planning_agenda", AsyncMock(return_value="")),
+        ):
+            await _execute(
+                {"response": "Voici ton digest.", "tool_calls": [], "turn_id": "a" * 32, "versions": VERSIONS}
+            )
+            await scheduler.generate_proactions(
+                _gateway(PLANNING_RESULT | {"turn_id": "b" * 32, "versions": VERSIONS}), "user-1"
+            )
+
+        runs = await journal_repo.find_by_user("user-1", datetime.now(UTC) - timedelta(days=1))
+        assert {(run.kind, run.id) for run in runs} == {("proaction", "a" * 32), ("planning", "b" * 32)}
+        assert all(run.to_dict()["versions"] == VERSIONS for run in runs)
+
+    async def test_the_proaction_gateway_hands_over_its_turn_id_and_versions(self):
+        from tests.test_proaction_origin import Run
+
+        async def loop(*_a, tool_router, **_k):
+            await tool_router.call_tool("get_events", {}, user_id="user-1", source="proaction")
+            return {"response": "ok", "tool_calls": []}
+
+        gateway = Run().gateway()
+        with (
+            patch("app.llm.gateway.run_tool_loop", new=loop),
+            patch("app.llm.contexts.context_repo") as contexts,
+            patch("app.llm.contexts.context_service", contexts),
+            patch("app.prompt_sources.behavior_directives_section", AsyncMock(return_value="")),
+            patch("app.domain.rules.versions.active_versions", AsyncMock(return_value=VERSIONS)),
+        ):
+            contexts.find_active = AsyncMock(return_value=[])
+            result = await gateway.proaction("Fais le digest.", "user-1")
+
+        assert len(result["turn_id"]) == 32
+        assert result["versions"] == VERSIONS

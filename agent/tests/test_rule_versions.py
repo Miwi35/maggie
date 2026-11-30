@@ -1,7 +1,7 @@
 """Every personal rule keeps its versions (MAG-1080): who wrote each one, what it said, and the turn behind it."""
 
 import json
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from app.db.instruction_model import InstructionKind
 from app.db.rule_version_model import RULE_INSTRUCTION, RULE_SKILL
@@ -195,3 +195,19 @@ class TestRevert:
         versions = await rule_version_repo.list_versions(RULE_INSTRUCTION, instruction.id)
         assert (versions[0].snapshot["content"], versions[0].revert_of) == ("Pas après 21h", 1)
 
+
+class TestActiveVersions:
+    async def test_the_active_versions_name_each_skill_and_instruction_of_the_user(self, agent_db):
+        from app.domain.rules.versions import active_versions
+        from app.skills.index import skill_index
+
+        index = _index()
+        await index.create(*RAPPEL, user_id="u")
+        entry = await index.update(RAPPEL[0], content="Un SMS.", user_id="u")
+        instruction = await instruction_service.store("user-1", "Pas après 21h")
+        await instruction_service.store("user-2", "Autre")
+
+        with patch.object(skill_index, "entries", [entry]):
+            versions = await active_versions("user-1")
+
+        assert versions == {"skills": {RAPPEL[0]: 2}, "instructions": {instruction.id: 1}}

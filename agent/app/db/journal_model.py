@@ -56,6 +56,9 @@ class JournalRun(AgentBase):
     message_id = Column(String(32), nullable=True)
     # The deployed commit (`sentry_release`); null outside production and on the runs kept before it.
     release = Column(String(64), nullable=True)
+    # The rules the run ran with (MAG-1080): {"skills": {name: version}, "instructions": {id: version}}, read at its
+    # start. The run's id is its turn's (`TracingToolRouter.turn_id`), the motive its rule writes name.
+    versions = Column(JSONB, nullable=True)
 
     def to_dict(self) -> dict:
         return {
@@ -78,4 +81,5 @@ class JournalRun(AgentBase):
             "model": self.model,
             "messageId": self.message_id,
             "release": self.release,
+            "versions": self.versions,
         }

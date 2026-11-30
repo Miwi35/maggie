@@ -110,6 +110,12 @@ def _calls(result: dict | None) -> list[dict]:
     return (result or {}).get("trace") or (result or {}).get("tool_calls") or []
 
 
+def _turn(result: dict | None) -> dict:
+    """The id of the run's turn and the rule versions it ran with (MAG-1080), as the gateway hands them over."""
+    turn_id = (result or {}).get("turn_id")
+    return {"id": turn_id} if turn_id else {}
+
+
 def _release() -> str | None:
     return settings.sentry_release or None
 
@@ -142,6 +148,7 @@ class JournalRepository:
         error = _error(result, error)
         return await self._store(
             JournalRun(
+                **_turn(result),
                 user_id=user_id,
                 kind=PLANNING,
                 status=FAILED if error is not None else COMPLETED,
@@ -157,6 +164,7 @@ class JournalRepository:
                 output_tokens=output_tokens,
                 model=(result or {}).get("model"),
                 release=_release(),
+                versions=(result or {}).get("versions"),
             )
         )
 
@@ -178,6 +186,7 @@ class JournalRepository:
         error = _error(result, error)
         return await self._store(
             JournalRun(
+                **_turn(result),
                 user_id=user_id,
                 kind=PROACTION,
                 status=FAILED if error is not None else COMPLETED,
@@ -194,6 +203,7 @@ class JournalRepository:
                 output_tokens=output_tokens,
                 model=(result or {}).get("model"),
                 release=_release(),
+                versions=(result or {}).get("versions"),
             )
         )
 
@@ -210,11 +220,16 @@ class JournalRepository:
         usage: dict | None,
         model: str | None,
         error: str | None = None,
+        run_id: str | None = None,
+        versions: dict | None = None,
     ) -> JournalRun:
-        """Keep one streamed chat turn (MAG-995): the owner's message that opened it, its calls, its answer."""
+        """Keep one streamed chat turn (MAG-995): the owner's message that opened it, its calls, its answer.
+
+        `run_id` is the turn's id, `versions` the rule versions it ran with (MAG-1080)."""
         usage = usage or {}
         return await self._store(
             JournalRun(
+                **({"id": run_id} if run_id else {}),
                 user_id=user_id,
                 kind=CHAT,
                 status=FAILED if error is not None else COMPLETED,
@@ -229,6 +244,7 @@ class JournalRepository:
                 output_tokens=int(usage.get("output_tokens", 0)),
                 model=model,
                 release=_release(),
+                versions=versions,
             )
         )
 
