@@ -511,11 +511,11 @@ class FullCalendarViewModel(
         _uiState.value = _uiState.value.copy(trips = trips)
     }
 
-    // Best effort and silent, like the trips: the chips are an extra under the date. Only the day and week views
-    // draw them; an answer for a range the user has left is dropped.
+    // Best effort and silent, like the trips: the chips and bars are an extra. An answer for a range the user has
+    // left is dropped.
     private suspend fun loadPeriods() {
         val viewType = _uiState.value.viewType
-        if (module != null || viewType == CalendarViewType.MONTH) {
+        if (module != null) {
             if (_uiState.value.periods.isNotEmpty()) _uiState.value = _uiState.value.copy(periods = emptyList())
             return
         }

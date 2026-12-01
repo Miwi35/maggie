@@ -323,16 +323,18 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `the month view draws and reads no period`() = runTest {
+    fun `month view loads the periods of the month`() = runTest {
         stubRepositories()
-        coEvery { periodRepository.getPeriodsExpanded(any(), any()) } returns Result.success(listOf(period()))
-        val viewModel = openDayView()
-        assertEquals(1, viewModel.uiState.value.periods.size)
+        val grid = DateRanges.periodOfMonthGrid(june15).asRange()
+        coEvery { periodRepository.getPeriodsExpanded(grid.start.toString(), grid.end.toString()) } returns Result.success(listOf(period()))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
 
+        viewModel.navigateToDate(june15)
         viewModel.setViewType(CalendarViewType.MONTH)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.periods.isEmpty())
+        assertEquals(listOf("Garde"), viewModel.uiState.value.periods.map { it.name })
     }
 
     @Test

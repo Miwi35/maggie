@@ -2,6 +2,7 @@ package com.maggie.app.ui.screens.fullcalendar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -36,7 +38,9 @@ import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.CalendarDay
 import com.kizitonwose.calendar.core.DayPosition
 import com.kizitonwose.calendar.core.daysOfWeek
+import com.maggie.app.data.model.Agenda
 import com.maggie.app.data.model.ExpandedEvent
+import com.maggie.app.data.model.Period
 import com.maggie.app.ui.UiTags
 import com.maggie.app.ui.screens.shared.parseColor
 import com.maggie.app.ui.theme.readableTextOn
@@ -49,6 +53,7 @@ import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 
 private val SLOT_HEIGHT = 15.dp
+private val PERIOD_BAR_HEIGHT = 14.dp
 
 /** The day number's row — the same on every day, so the slots below line up from one column to the next. */
 private val DAY_NUMBER_HEIGHT = 20.dp
@@ -74,6 +79,9 @@ fun MonthCalendarView(
     onDateSelected: (LocalDate) -> Unit,
     onEventClick: (ExpandedEvent) -> Unit = {},
     onMonthChange: (YearMonth) -> Unit = {},
+    periods: List<Period> = emptyList(),
+    agendas: List<Agenda> = emptyList(),
+    onPeriodClick: (Period) -> Unit = {},
     today: LocalDate = DateRanges.todayDate(),
 ) {
     val latestDate by rememberUpdatedState(currentDate)
@@ -87,6 +95,8 @@ fun MonthCalendarView(
     val slotsByDate = remember(events) {
         computeSlots(events, zone)
     }
+
+    val barsByWeek = remember(periods) { mutableMapOf<LocalDate, List<PeriodBar>>() }
 
     val calendarState = rememberCalendarState(
         startMonth = startMonth,
@@ -112,9 +122,14 @@ fun MonthCalendarView(
         monthHeader = { DaysOfWeekHeader(daysOfWeek) },
         dayContent = { day ->
             val slots = slotsByDate[day.date].orEmpty()
+            val weekStart = day.date.with(DayOfWeek.MONDAY)
+            val weekBars = barsByWeek.getOrPut(weekStart) { monthPeriodBars(periods, weekStart) }
             FullMonthDayCell(
                 day = day,
                 slots = slots,
+                weekBars = weekBars,
+                agendas = agendas,
+                onPeriodClick = onPeriodClick,
                 isToday = day.date == today,
                 onEventClick = onEventClick,
                 onDayClick = { onDateSelected(day.date) },
@@ -254,6 +269,9 @@ private fun DaysOfWeekHeader(daysOfWeek: List<DayOfWeek>) {
 private fun FullMonthDayCell(
     day: CalendarDay,
     slots: List<EventSlot>,
+    weekBars: List<PeriodBar>,
+    agendas: List<Agenda>,
+    onPeriodClick: (Period) -> Unit,
     isToday: Boolean,
     onEventClick: (ExpandedEvent) -> Unit,
     onDayClick: () -> Unit,
@@ -305,7 +323,26 @@ private fun FullMonthDayCell(
             if (!isCurrentMonth) return@Column
 
             // As many slots as the cell holds; « +N » takes its own line only when something is left out.
-            val room = cellHeight - DAY_NUMBER_TOP_PADDING - DAY_NUMBER_HEIGHT
+            // The period bars sit under the number, the same lanes on every day of the week; the events start below them.
+            val laneCount = (weekBars.maxOfOrNull { it.lane } ?: -1) + 1
+            val col = day.date.dayOfWeek.value - 1
+            val fallback = MaterialTheme.colorScheme.primary
+            for (lane in 0 until laneCount) {
+                val bar = weekBars.firstOrNull { it.lane == lane && col in it.startCol until it.startCol + it.span }
+                if (bar != null) {
+                    PeriodBarSegment(
+                        bar = bar,
+                        isFirst = col == bar.startCol,
+                        isLast = col == bar.startCol + bar.span - 1,
+                        color = periodColor(bar.period, agendas, fallback),
+                        onClick = { onPeriodClick(bar.period) },
+                    )
+                } else {
+                    Spacer(Modifier.fillMaxWidth().height(PERIOD_BAR_HEIGHT))
+                }
+            }
+
+            val room = cellHeight - DAY_NUMBER_TOP_PADDING - DAY_NUMBER_HEIGHT - PERIOD_BAR_HEIGHT * laneCount
             val needed = (slots.maxOfOrNull { it.slot } ?: -1) + 1
             val visibleCount =
                 if (SLOT_HEIGHT * needed <= room) needed
@@ -389,6 +426,53 @@ private fun ContinuousEventChip(
                 color = readableTextOn(color),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PeriodBarSegment(
+    bar: PeriodBar,
+    isFirst: Boolean,
+    isLast: Boolean,
+    color: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+) {
+    val round = 3.dp
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst && !bar.openStart) round else 0.dp,
+        bottomStart = if (isFirst && !bar.openStart) round else 0.dp,
+        topEnd = if (isLast && !bar.openEnd) round else 0.dp,
+        bottomEnd = if (isLast && !bar.openEnd) round else 0.dp,
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = if (isFirst && !bar.openStart) 1.dp else 0.dp,
+                end = if (isLast && !bar.openEnd) 1.dp else 0.dp,
+                top = 0.5.dp,
+                bottom = 0.5.dp,
+            )
+            .height(PERIOD_BAR_HEIGHT - 1.dp)
+            .clip(shape)
+            .background(color.copy(alpha = 0.22f), shape)
+            .border(1.dp, color.copy(alpha = 0.6f), shape)
+            .testTag(UiTags.CALENDAR_MONTH_PERIOD_BAR)
+            .clickable { onClick() }
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (isFirst && bar.showsName) {
+            Text(
+                text = bar.period.name,
+                fontSize = 10.sp,
+                lineHeight = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                softWrap = false,
             )
         }
     }
