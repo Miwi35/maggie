@@ -631,7 +631,7 @@ describe('CalendarView', () => {
       })
 
       // The saved preferences are read on mount too; they are not what these tests are about.
-      const agendaCalls = () => fetchMock.mock.calls.filter(([url]) => !String(url).includes('/user_preferences/'))
+      const agendaCalls = () => fetchMock.mock.calls.filter(([url]) => !/\/(user_preferences|periods)[/?]/.test(String(url)))
 
       const openMenu = async (item: string) => {
         render(<CalendarView />)
@@ -931,6 +931,23 @@ describe('CalendarView — the period bands', { timeout: 30_000 }, () => {
 
     await waitFor(() => expect(bands()).toEqual([]))
     expect(within(row).getByRole('checkbox')).not.toBeChecked()
+  })
+
+  const monthBars = () => [...new Set(screen.queryAllByTestId('month-period').map((bar) => bar.getAttribute('data-period')))]
+
+  test('loads periods in the month view', async () => {
+    render(<CalendarView />)
+
+    await waitFor(() => expect(monthBars().sort()).toEqual(['Stage', 'Vacances']))
+  })
+
+  test('month view hides the periods of an unchecked agenda', async () => {
+    render(<CalendarView />)
+    await waitFor(() => expect(monthBars()).toHaveLength(2))
+
+    await userEvent.click(await agendaRow('Garde'))
+
+    await waitFor(() => expect(monthBars()).toEqual(['Stage']))
   })
 
   test('rechecking Périodes shows the bands of checked agendas only', async () => {

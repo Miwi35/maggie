@@ -540,6 +540,16 @@ export class CalendarPage extends AdminShell {
     return this.content.getByTestId('periods-row')
   }
 
+  /** The bars of a period in the Mois view, one per week it crosses (MAG-1072). */
+  monthPeriodBars(name: string): Locator {
+    return this.content.getByTestId('month-period').filter({ hasText: name })
+  }
+
+  /** The chip of a period under the date of the Jour view (MAG-1072). */
+  dayPeriodChip(name: string): Locator {
+    return this.content.getByTestId('day-period-chip').filter({ hasText: name })
+  }
+
   /** The sidebar checkbox that shows or hides one agenda. */
   agendaCheckbox(name: string): Locator {
     return this.agendaRow(name).getByRole('checkbox')

@@ -102,4 +102,23 @@ describe('DayAgenda', () => {
     expect(line).not.toHaveTextContent('Y aller')
     expect(screen.getByText('Réunion').closest('.day-row')).toHaveStyle({ opacity: '0.6' })
   })
+
+  const period = { id: 'p1', name: 'Vacances', agenda: '/api/agendas/a', allDay: true, startDate: '2037-01-14', endDate: '2037-01-17' }
+
+  test('shows the chips of the periods covering the day', () => {
+    render(<DayAgenda entries={[]} trips={[]} agendaName={() => ''} onOpen={vi.fn()} periods={[period]} />)
+
+    const chip = screen.getByTestId('day-period-chip')
+    expect(chip).toHaveTextContent('Vacances')
+    expect(chip).toHaveTextContent("jusqu'au")
+  })
+
+  test('clicking a chip opens the period', async () => {
+    const onOpenPeriod = vi.fn()
+    render(<DayAgenda entries={[]} trips={[]} agendaName={() => ''} onOpen={vi.fn()} periods={[period]} onOpenPeriod={onOpenPeriod} />)
+
+    await userEvent.click(screen.getByTestId('day-period-chip'))
+
+    expect(onOpenPeriod).toHaveBeenCalledWith(period)
+  })
 })

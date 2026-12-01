@@ -120,8 +120,8 @@ export function toPayload(values: PeriodFormValues): Record<string, unknown> {
   return { name: values.name, agenda: values.agenda, allDay: values.allDay, rrule: values.rrule, ...schedule }
 }
 
-/** A period's days within a week starting at `weekStart` (`YYYY-MM-DD`): 1-based first column and how many columns it spans. */
-export function weekSpan(period: Period, weekStart: string): { column: number; span: number } | null {
+/** The first and last local days (`YYYY-MM-DD`, both included) a period covers. */
+export function periodDays(period: Period): { first: string; last: string } | null {
   const first = period.allDay ? period.startDate : period.startAt ? localDatetime(new Date(period.startAt)).slice(0, 10) : null
   if (!first) return null
   let last: string
@@ -132,7 +132,15 @@ export function weekSpan(period: Period, weekStart: string): { column: number; s
     // A timed end at midnight sharp belongs to the day before.
     last = end ? localDatetime(new Date(end.getTime() - (end.getHours() + end.getMinutes() === 0 ? 60_000 : 0))).slice(0, 10) : first
   }
-  if (last < first) last = first
+
+  return { first, last: last < first ? first : last }
+}
+
+/** A period's days within a week starting at `weekStart` (`YYYY-MM-DD`): 1-based first column and how many columns it spans. */
+export function weekSpan(period: Period, weekStart: string): { column: number; span: number } | null {
+  const days = periodDays(period)
+  if (!days) return null
+  const { first, last } = days
   const weekEnd = addDays(weekStart, 6)
   if (last < weekStart || first > weekEnd) return null
   const from = first < weekStart ? weekStart : first
