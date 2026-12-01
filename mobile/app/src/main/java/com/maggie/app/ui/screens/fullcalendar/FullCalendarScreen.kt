@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import com.maggie.app.data.model.ExpandedEvent
 import com.maggie.app.ui.UiTags
 import com.maggie.app.ui.theme.maggieSurface
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.maggie.app.ui.uiTagRoot
@@ -372,18 +374,36 @@ fun FullCalendarScreen(
                     }
 
                     when (uiState.viewType) {
-                        CalendarViewType.MONTH -> MonthCalendarView(
-                            currentDate = uiState.currentDate,
-                            events = uiState.expandedEvents,
-                            onDateSelected = { date ->
-                                viewModel.navigateToDate(date)
-                                viewModel.setViewType(CalendarViewType.DAY)
-                            },
-                            onEventClick = onEventClick,
-                            onMonthChange = { yearMonth ->
-                                viewModel.navigateToDate(yearMonth.atDay(1))
-                            },
-                        )
+                        CalendarViewType.MONTH -> {
+                            val shownPeriods = visiblePeriods(uiState.periods, uiState.enabledAgendas, uiState.showPeriods)
+                            val monthZone = remember { ZoneId.of("Europe/Paris") }
+                            Column(Modifier.fillMaxSize()) {
+                                Box(Modifier.weight(1f)) {
+                                    MonthCalendarView(
+                                        currentDate = uiState.currentDate,
+                                        events = uiState.expandedEvents,
+                                        onDateSelected = { date ->
+                                            viewModel.navigateToDate(date)
+                                            viewModel.setViewType(CalendarViewType.DAY)
+                                        },
+                                        onEventClick = onEventClick,
+                                        onMonthChange = { yearMonth ->
+                                            viewModel.navigateToDate(yearMonth.atDay(1))
+                                        },
+                                        periods = shownPeriods,
+                                        agendas = uiState.agendas,
+                                        onPeriodClick = onPeriodClick,
+                                    )
+                                }
+                                PeriodChips(
+                                    periodsOfTheDay(shownPeriods, uiState.currentDate, Instant.now(), monthZone),
+                                    uiState.agendas,
+                                    uiState.currentDate,
+                                    onPeriodClick,
+                                    Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
                         CalendarViewType.WEEK -> WeekTimelineView(
                             currentDate = uiState.currentDate,
                             events = uiState.expandedEvents,

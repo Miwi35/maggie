@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import com.maggie.app.data.model.Period
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.maggie.app.data.model.ExpandedEvent
@@ -115,6 +119,33 @@ class MonthCalendarViewTest {
             compose.onAllNodes(hasTagPrefix("${UiTags.CALENDAR_MONTH_SLOT_PREFIX}${next}_"), useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun `draws a bar for a period`() {
+        val period = Period(id = "garde", name = "Garde", allDay = true, startDate = tuesday.toString(), endDate = thursday.plusDays(1).toString())
+        compose.setContent {
+            Box(Modifier.height(900.dp)) { MonthCalendarView(wednesday, emptyList(), {}, periods = listOf(period), today = wednesday) }
+        }
+
+        compose.onAllNodes(hasTagPrefix(UiTags.CALENDAR_MONTH_PERIOD_BAR), useUnmergedTree = true)
+            .assertCountEquals(3)
+    }
+
+    @Test
+    fun `tapping a bar opens the period`() {
+        val period = Period(id = "garde", name = "Garde", allDay = true, startDate = tuesday.toString(), endDate = thursday.plusDays(1).toString())
+        var opened: Period? = null
+        compose.setContent {
+            Box(Modifier.height(900.dp)) {
+                MonthCalendarView(wednesday, emptyList(), {}, periods = listOf(period), onPeriodClick = { opened = it }, today = wednesday)
+            }
+        }
+
+        compose.onAllNodesWithTag(UiTags.CALENDAR_MONTH_PERIOD_BAR)[1].performClick()
+        compose.waitForIdle()
+
+        assertEquals(period, opened)
     }
 
     @Composable
