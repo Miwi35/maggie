@@ -79,6 +79,36 @@ tags:
       id: "period_chip_${output.periodId}"
     timeout: 20000
 
+# Unticked, then leaving the agenda and coming back: « Périodes » is still unticked, no chip (MAG-1071).
+- tapOn:
+    id: "calendar_options"
+- tapOn: "Agendas"
+- tapOn:
+    id: "calendar_periods_filter"
+- tapOn:
+    point: "96%,50%"
+- extendedWaitUntil:
+    visible:
+      id: "calendar_options"
+    timeout: 20000
+- pressKey: back
+- runFlow: ../subflows/open-calendar.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "period_chip_${output.periodId}"
+    timeout: 20000
+- tapOn:
+    id: "calendar_options"
+- tapOn: "Agendas"
+- tapOn:
+    id: "calendar_periods_filter"
+- tapOn:
+    point: "96%,50%"
+- extendedWaitUntil:
+    visible:
+      id: "period_chip_${output.periodId}"
+    timeout: 20000
+
 - tapOn:
     id: "period_chip_${output.periodId}"
 - extendedWaitUntil:

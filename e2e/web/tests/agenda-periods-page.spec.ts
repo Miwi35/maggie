@@ -103,6 +103,36 @@ test('an unchecked agenda and the Périodes line hide the bands (MAG-1052)', asy
   await expect(garde).toHaveCount(0)
 })
 
+test('the unchecked agenda and the Périodes line stay unchecked after a reload (MAG-1071)', async ({ api, page }) => {
+  const { monday, saturday } = thisWeek()
+  for (const [name, agendaName] of [['Garde', 'Famille'], ['Stage', 'Travail']]) {
+    const agenda = await api.post('/api/agendas', { headers: JSON_LD, data: { name: agendaName } })
+    expect(agenda.status(), await agenda.text()).toBe(201)
+    const created = await api.post('/api/periods', {
+      headers: JSON_LD,
+      data: { name, agenda: (await agenda.json())['@id'], allDay: true, startDate: monday, endDate: saturday },
+    })
+    expect(created.status(), await created.text()).toBe(201)
+  }
+
+  const calendar = new CalendarPage(page, 'Famille')
+  await calendar.open()
+  await calendar.chooseView('Semaine')
+  await expect(page.getByTestId('period-band')).toHaveCount(2)
+
+  await calendar.agendaCheckbox('Famille').click()
+  await calendar.periodsRow.click()
+  await expect(page.getByTestId('period-band')).toHaveCount(0)
+
+  await page.reload()
+  await calendar.chooseView('Semaine')
+
+  await expect(calendar.agendaCheckbox('Famille')).not.toBeChecked()
+  await expect(calendar.agendaCheckbox('Travail')).toBeChecked()
+  await expect(calendar.periodsRow.getByRole('checkbox')).not.toBeChecked()
+  await expect(page.getByTestId('period-band')).toHaveCount(0)
+})
+
 test('the dialog of an existing period reads its own agenda and saves it unchanged (MAG-913)', async ({ api, page }) => {
   const { monday, saturday } = thisWeek()
 

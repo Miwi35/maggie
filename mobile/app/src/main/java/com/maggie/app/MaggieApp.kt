@@ -130,6 +130,8 @@ import com.maggie.app.data.repository.RoutineRepository
 import com.maggie.app.data.repository.TasksCardRepository
 import com.maggie.app.data.repository.TaskRepository
 import com.maggie.app.ui.screens.shared.SubtasksViewModel
+import com.maggie.app.data.repository.CalendarVisibilityRepository
+import com.maggie.app.data.repository.CalendarVisibilityStore
 import com.maggie.app.data.repository.ThemeChoiceRepository
 import com.maggie.app.data.repository.UserPreferenceRepository
 import com.maggie.app.ui.screens.cookbook.grocery.GroceryViewModel
@@ -498,6 +500,7 @@ class MaggieApp : Application() {
             single { WeatherRepository(get()) }
             single { UserPreferenceRepository(get()) }
             single { ThemeChoiceRepository(androidContext()) }
+            single<CalendarVisibilityStore> { CalendarVisibilityRepository(androidContext()) }
 
             // Other
             single {
@@ -527,7 +530,7 @@ class MaggieApp : Application() {
             viewModel { FocusViewModel(get()) }
             viewModel { BravoViewModel(get(), get()) }
             viewModel { RoutinesViewModel(get(), get(), get(), get(), get()) }
-            viewModel { params -> FullCalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.getOrNull<String>()) }
+            viewModel { params -> FullCalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.getOrNull<String>()) }
             viewModel {
                 val car = get<SharedCarConnection>()
                 ChatViewModel(get(), get(), get(), get(), get(), get(), inCar = car::isConnected, tasks = get(), clearMessagesTray = { PushNotifier(androidContext()).closeConversation() })

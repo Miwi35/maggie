@@ -105,6 +105,7 @@ class CalendarPeriodCacheScreenTest {
             proactions,
             trips,
             periods,
+            com.maggie.app.screentest.FakeCalendarVisibilityStore(),
         )
     }
 

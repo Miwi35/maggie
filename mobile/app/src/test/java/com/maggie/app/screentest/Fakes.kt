@@ -400,7 +400,18 @@ class FakeCalendar(private val events: List<Event>) {
         coEvery { tripRepository.getTrips(any()) } returns Result.success(emptyList())
         val periodRepository = mockk<PeriodRepository>()
         coEvery { periodRepository.getPeriodsExpanded(any(), any()) } returns Result.success(emptyList())
-        FullCalendarViewModel(eventRepository, taskRepository, agendaRepository, mercure, auth, userPreferenceRepository, mealRepository, proactionRepository, tripRepository, periodRepository)
+        FullCalendarViewModel(eventRepository, taskRepository, agendaRepository, mercure, auth, userPreferenceRepository, mealRepository, proactionRepository, tripRepository, periodRepository, FakeCalendarVisibilityStore())
+    }
+}
+
+/** The phone's remembered agenda boxes, in memory. */
+class FakeCalendarVisibilityStore(initial: com.maggie.app.data.repository.CalendarVisibility? = null) :
+    com.maggie.app.data.repository.CalendarVisibilityStore {
+    val state = kotlinx.coroutines.flow.MutableStateFlow(initial)
+    override val visibility: kotlinx.coroutines.flow.Flow<com.maggie.app.data.repository.CalendarVisibility?> = state
+
+    override suspend fun save(visibility: com.maggie.app.data.repository.CalendarVisibility) {
+        state.value = visibility
     }
 }
 
