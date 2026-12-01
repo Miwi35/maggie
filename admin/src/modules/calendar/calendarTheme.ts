@@ -121,6 +121,15 @@ export const getCalendarThemeSx = (theme: Theme): SxProps<Theme> => {
       color: theme.palette.text.primary,
     },
 
+    // ── Periods in the month view (MAG-1072): hatched bars, square on the side a week cuts ──
+    '& .fc .fc-daygrid-event.maggie-period': {
+      backgroundColor: 'transparent',
+      padding: 0,
+      color: theme.palette.text.primary,
+      '&:not(.fc-event-start)': { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
+      '&:not(.fc-event-end)': { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
+    },
+
     // ── "+N autres" more-link ────────────────────────────────────────
     '& .fc .fc-daygrid-more-link': {
       fontSize: '0.7rem',

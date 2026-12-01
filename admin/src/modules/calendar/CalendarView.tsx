@@ -64,8 +64,10 @@ import { TaskFormDialog, type TaskData } from './TaskFormDialog'
 import { EventDetailPopover } from './EventDetailPopover'
 import { REVIEW_ACTIVITY, eventTitle } from '../finance/reviewActivity'
 import { WeekPeriodBands } from './WeekPeriodBands'
+import { monthPeriodEvents, PERIOD_EVENT_PREFIX } from './monthPeriodEvents'
+import { periodsFirst, renderPeriod } from './MonthPeriodBar'
 import { readCalendarVisibility, writeCalendarVisibility, type CalendarVisibility } from './calendarVisibility'
-import { fetchPeriods, PERIODS_PATH, PERIODS_TOPICS, periodIri } from './periodsApi'
+import { fetchPeriods, PERIODS_PATH, PERIODS_TOPICS, periodDays, periodIri } from './periodsApi'
 import type { Period } from './periodsApi'
 import { EventEditDialog } from './EventEditDialog'
 import type { EditableEvent, EventEditValues } from './EventEditDialog'
@@ -626,7 +628,6 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
   const [periodDialog, setPeriodDialog] = useState<{ open: boolean; period: Period | null }>({ open: false, period: null })
   const periodsSeqRef = useRef(0)
   const periodsAppliedRef = useRef('')
-  const weekViewRef = useRef(false)
   // The agendas the modules keep: a line each in the filter, whatever the module (MAG-820).
   const [moduleAgendas, setModuleAgendas] = useState<CalendarData[]>([])
   const moduleIdsRef = useRef<string[]>([])
@@ -1361,12 +1362,29 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
     return rawPeriods.filter((p) => ticked.has(bareId(p.agenda)))
   }, [rawPeriods, enabledCalendars, showPeriods])
 
+  const isMonthGrid = currentView === 'dayGridMonth' || currentView === 'dayGrid'
+  const calendarEvents = useMemo(() => {
+    if (currentView === 'timeGridDay') return []
+    return isMonthGrid ? [...monthPeriodEvents(visiblePeriods, calendars), ...filteredEvents] : filteredEvents
+  }, [currentView, isMonthGrid, visiblePeriods, calendars, filteredEvents])
+
+  const dayPeriods = useMemo(() => {
+    if (!activeRange) return []
+    const day = localDay(activeRange.start)
+
+    return visiblePeriods.filter((p) => {
+      const days = periodDays(p)
+
+      return days !== null && days.first <= day && day <= days.last
+    })
+  }, [visiblePeriods, activeRange])
+
   // The periods of a short range, read apart from the events: they hold no slot (MAG-816).
   // Resolves `true` when what it read differs from what the screen holds.
   const loadPeriods = useCallback(
     (start: string, end: string): Promise<boolean> => {
       const seq = ++periodsSeqRef.current
-      if (moduleCalendar || !weekViewRef.current) {
+      if (moduleCalendar) {
         periodsAppliedRef.current = ''
         setRawPeriods((previous) => (previous.length === 0 ? previous : []))
 
@@ -1426,7 +1444,6 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
       const start = arg.start.toISOString()
       const end = arg.end.toISOString()
       dateRangeRef.current = { start, end }
-      weekViewRef.current = arg.view.type === 'timeGridWeek'
       setMiniCalDate(arg.view.currentStart)
       setCurrentView(arg.view.type as CalendarView)
       setActiveRange({ start: arg.view.currentStart, end: arg.view.currentEnd })
@@ -1505,9 +1522,15 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
   const handleEventClick = useCallback(
     (arg: EventClickArg) => {
       arg.jsEvent.preventDefault()
+      if (String(arg.event.id).startsWith(PERIOD_EVENT_PREFIX)) {
+        const period = visiblePeriods.find((p) => p.id === arg.event.extendedProps.periodId)
+        if (period) handleOpenPeriod(period)
+
+        return
+      }
       openEvent(arg.event, arg.el)
     },
-    [openEvent],
+    [openEvent, visiblePeriods, handleOpenPeriod],
   )
 
   const openDayEntry = useCallback(
@@ -2671,6 +2694,9 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
                 trips={rawTrips}
                 agendaName={(entry) => calendarNameMap.get(entry.calendarId ?? '') ?? ''}
                 onOpen={openDayEntry}
+                periods={dayPeriods}
+                periodColor={(period) => calendars.find((a) => String(a.id) === period.agenda)?.color ?? undefined}
+                onOpenPeriod={handleOpenPeriod}
               />
             </Box>
           )}
@@ -2680,7 +2706,9 @@ export const CalendarView = ({ moduleKey }: { moduleKey?: keyof typeof MODULE_CA
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
             initialView="dayGridMonth"
             locale={frLocale}
-            events={currentView === 'timeGridDay' ? [] : filteredEvents}
+            events={calendarEvents}
+            eventOrder={periodsFirst}
+            eventContent={renderPeriod}
             datesSet={handleDatesSet}
             selectable={!moduleCalendar}
             selectMirror={true}

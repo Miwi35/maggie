@@ -164,3 +164,30 @@ test('the dialog of an existing period reads its own agenda and saves it unchang
   const saved = await api.get(periodIri, { headers: JSON_LD })
   expect((await saved.json()).agenda).toBe(secondIri)
 })
+
+/** MAG-1072: the periods show in the Mois view as bars and in the Jour view as chips, with the same filters as the Semaine. */
+test('a period shows in the month and day views and hides with the « Périodes » line', async ({ api, page }) => {
+  const today = parisDay()
+  const end = new Date(`${today}T00:00:00Z`)
+  end.setUTCDate(end.getUTCDate() + 3)
+
+  const agenda = await api.post('/api/agendas', { headers: JSON_LD, data: { name: 'Famille' } })
+  expect(agenda.status(), await agenda.text()).toBe(201)
+  const garde = await api.post('/api/periods', {
+    headers: JSON_LD,
+    data: { name: 'Garde', agenda: (await agenda.json())['@id'], allDay: true, startDate: today, endDate: end.toISOString().slice(0, 10) },
+  })
+  expect(garde.status(), await garde.text()).toBe(201)
+
+  const calendar = new CalendarPage(page, 'Famille')
+  await calendar.open()
+  await calendar.chooseView('Mois')
+  await expect(calendar.monthPeriodBars('Garde').first()).toBeVisible()
+
+  await calendar.periodsRow.click()
+  await expect(calendar.monthPeriodBars('Garde')).toHaveCount(0)
+
+  await calendar.periodsRow.click()
+  await calendar.chooseView('Jour')
+  await expect(calendar.dayPeriodChip('Garde')).toBeVisible()
+})
