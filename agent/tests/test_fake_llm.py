@@ -1555,6 +1555,22 @@ class TestTheShippedFixtures:
             "(réf ab12)"
         )
 
+    def test_the_encoding_pass_wins_over_a_journey_whose_sentence_is_in_the_passage(self):
+        # A thread that carries the steering journey's sentence is encoded by the same fake: the encoding
+        # scenario names the encoder's own system prompt, so it comes first whatever the passage holds.
+        from app.memory.encoder import SYSTEM_PROMPT as ENCODER_PROMPT
+
+        library = ScenarioLibrary(directory=DEFAULT_FIXTURES_DIR)
+        library.load()
+        passage = (
+            "## 2030-11-13 11h00 — Propriétaire\nCale-moi une séance de sport cette semaine, en fin de journée.\n\n"
+            "## 2030-11-13 11h02 — Propriétaire\nMa nièce Zoé est végétarienne, pense-y pour les repas de famille."
+        )
+
+        scenario = library.resolve(passage, ENCODER_PROMPT, "")
+
+        assert scenario is not None and scenario.name == "memory-encoding"
+
     def test_no_catch_all_ships(self):
         # A default here would turn "nobody scripted this" into a plausible
         # answer, which is the failure mode the [fake-llm] sentence exists to

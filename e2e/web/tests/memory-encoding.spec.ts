@@ -10,7 +10,7 @@ import { HomePage } from '../pages/HomePage.js'
  * After a few minutes of silence on a subject, a background pass writes the carte of the passage on top of
  * its conversation file and the obvious fiche, without waiting for the night, and says in `journal.md` that
  * it was this pass. Nothing is asked of Maggie during the turn: the answer below calls no tool. The model is
- * the fake (13-memory-encoding.yaml) and the bucket the simulated one.
+ * the fake (00-memory-encoding.yaml) and the bucket the simulated one.
  *
  * The stack's clock barely ticks in CI (MAG-234), so the silence cannot be waited for: the journey asks the
  * agent to run the pass at an instant past the delay (`POST /e2e/memory/{user}/encode`), for this user only.
