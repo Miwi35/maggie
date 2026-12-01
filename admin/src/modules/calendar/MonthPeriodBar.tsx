@@ -23,6 +23,7 @@ export const renderPeriod = (arg: EventContentArg) => {
         minWidth: 0,
         px: 0.75,
         borderRadius: 'inherit',
+        color: 'text.primary',
         ...(color
           ? {
               backgroundImage: `repeating-linear-gradient(135deg, ${alpha(color, 0.12)} 0 6px, transparent 6px 12px)`,
