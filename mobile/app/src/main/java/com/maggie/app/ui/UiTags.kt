@@ -668,6 +668,7 @@ object UiTags {
 
     /** Month view — a segment of a period's bar, one per day it covers (MAG-1073). */
     const val CALENDAR_MONTH_PERIOD_BAR = "calendar_month_period_bar"
+    const val CALENDAR_WEEK_PERIOD_BAR = "calendar_week_period_bar"
 
     /** Cuisine › Repas — « + Ajouter un repas » of a day: `meal_add_day_<monday … sunday>`. */
     const val MEAL_ADD_DAY_PREFIX = "meal_add_day_"

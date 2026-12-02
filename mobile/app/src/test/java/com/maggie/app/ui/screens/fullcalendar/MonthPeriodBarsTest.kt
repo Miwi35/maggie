@@ -77,4 +77,26 @@ class MonthPeriodBarsTest {
     fun `a period outside the week gives no bar`() {
         assertTrue(monthPeriodBars(listOf(days("x", week2, week2.plusDays(1))), week1).isEmpty())
     }
+
+    @Test
+    fun `period ending sunday morning and periods starting sunday sit on their days`() {
+        val monday = LocalDate.of(2026, 11, 30)
+        val laure = Period(id = "laure", name = "Garde Laure", startAt = "2026-11-27T15:00:00Z", endAt = "2026-12-06T07:00:00Z")
+        val voyage = Period(id = "voyage", name = "Voyage à Martinique", allDay = true, startDate = "2026-12-06", endDate = "2026-12-20")
+        val ael = Period(id = "ael", name = "Garde Ael", startAt = "2026-12-06T07:00:00Z", endAt = "2026-12-22T07:00:00Z")
+
+        val bars = monthPeriodBars(listOf(laure, voyage, ael), monday).associateBy { it.period.id }
+
+        assertEquals(0, bars.getValue("laure").startCol)
+        assertEquals(7, bars.getValue("laure").span)
+        assertTrue(bars.getValue("laure").openStart)
+        assertFalse(bars.getValue("laure").openEnd)
+        listOf("voyage", "ael").forEach {
+            assertEquals(6, bars.getValue(it).startCol)
+            assertEquals(1, bars.getValue(it).span)
+            assertFalse(bars.getValue(it).openStart)
+            assertTrue(bars.getValue(it).openEnd)
+        }
+        assertEquals(3, bars.values.map { it.lane }.toSet().size)
+    }
 }

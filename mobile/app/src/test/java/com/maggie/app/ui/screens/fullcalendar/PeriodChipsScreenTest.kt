@@ -1,7 +1,9 @@
 package com.maggie.app.ui.screens.fullcalendar
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -113,16 +115,30 @@ class PeriodChipsScreenTest {
     }
 
     @Test
-    fun `a week lists a period once however many of its days it covers, and a tap opens it`() {
+    fun `week shows period bars on their days, no chips`() {
+        compose.setContent {
+            WeekTimelineView(
+                currentDate = friday, events = emptyList(), onNavigateForward = {}, onNavigateBackward = {},
+                periods = listOf(garde, voyage), agendas = agendas,
+            )
+        }
+
+        compose.onAllNodesWithTag(UiTags.CALENDAR_WEEK_PERIOD_BAR).assertCountEquals(2)
+        compose.onNodeWithTag(UiTags.periodChip("p1")).assertDoesNotExist()
+        compose.onNodeWithTag(UiTags.periodChip("p2")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `tapping a week period bar opens its period`() {
         var opened: Period? = null
         compose.setContent {
             WeekTimelineView(
                 currentDate = friday, events = emptyList(), onNavigateForward = {}, onNavigateBackward = {},
-                periods = listOf(garde, voyage), agendas = agendas, onPeriodClick = { opened = it },
+                periods = listOf(voyage), agendas = agendas, onPeriodClick = { opened = it },
             )
         }
 
-        compose.onNodeWithTag(UiTags.periodChip("p2")).assertIsDisplayed().performClick()
+        compose.onNodeWithTag(UiTags.CALENDAR_WEEK_PERIOD_BAR).assertIsDisplayed().performClick()
 
         assertEquals("p2", opened?.id)
     }
