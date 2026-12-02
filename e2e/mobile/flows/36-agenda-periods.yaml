@@ -4,18 +4,18 @@ tags:
   - calendar
   - periods
 ---
-# Agenda › Périodes: the chip in the Day and Week views, the list, a creation and a deletion (MAG-815, extends 11-calendar-all-day-series).
+# Agenda › Périodes: the bar in the Week view, the chip in the Day view, the list, a creation and a deletion (MAG-815, extends 11-calendar-all-day-series).
 #
 # Étant donné une période « Garde MAG-815 » de cinq jours à partir d'aujourd'hui (écrite par `scripts/period-api.js`)
 # Quand j'ouvre l'agenda en semaine
-# Alors une pastille « Garde MAG-815 » est sous les dates, et la toucher ouvre le formulaire « Période »
+# Alors une barre de période est sous les dates, sans pastille, et la toucher ouvre le formulaire « Période »
 # Et quand je passe par le fil d'Ariane à « Périodes » (sur tablette la pastille ouvre déjà Périodes en deux
 # colonnes, sans ×), la liste montre la période
 # Et quand j'ajoute « Vacances MAG-815 » et que j'enregistre, la liste la montre
 # Et quand je supprime « Garde MAG-815 » et que je confirme, elle n'est plus ni dans la liste ni dans l'API
 #
 # What is not here: the dates of a row, the groups, the recurrence
-# (`PeriodPresentationTest`, `PeriodListScreenTest`, `PeriodViewModelTest`); the chips of the Day view
+# (`PeriodPresentationTest`, `PeriodListScreenTest`, `PeriodViewModelTest`); the chips of the Day view and the bars of the Week view
 # (`PeriodChipsScreenTest`).
 
 - launchApp:
@@ -37,15 +37,13 @@ tags:
 
 - runFlow: ../subflows/open-calendar.yaml
 
-# The chip, under the dates; a tap opens the form on this period.
+# The bar, under the dates, on its days and no chip; a tap opens the form on this period (MAG-1099).
 - extendedWaitUntil:
     visible:
-      id: "period_chip_${output.periodId}"
+      id: "calendar_week_period_bar"
     timeout: 30000
-- assertVisible:
-    text: "Garde MAG-815"
-    childOf:
-      id: "period_chip_${output.periodId}"
+- assertNotVisible:
+    id: "period_chip_${output.periodId}"
 
 # The Month view draws the period as a bar under the day numbers; unticking « Périodes » hides it (MAG-1073).
 - tapOn:
@@ -80,7 +78,7 @@ tags:
     id: "calendar_view_week"
 - extendedWaitUntil:
     visible:
-      id: "period_chip_${output.periodId}"
+      id: "calendar_week_period_bar"
     timeout: 20000
 
 # The drawer is closed by tapping its scrim. « Périodes » in the Agendas drawer hides the chip, and ticking it brings it back (MAG-1052).
@@ -97,7 +95,7 @@ tags:
     timeout: 20000
 - extendedWaitUntil:
     notVisible:
-      id: "period_chip_${output.periodId}"
+      id: "calendar_week_period_bar"
     timeout: 20000
 - tapOn:
     id: "calendar_options"
@@ -112,7 +110,7 @@ tags:
     timeout: 20000
 - extendedWaitUntil:
     visible:
-      id: "period_chip_${output.periodId}"
+      id: "calendar_week_period_bar"
     timeout: 20000
 
 # Unticked, then leaving the agenda and coming back: « Périodes » is still unticked, no chip (MAG-1071).
@@ -131,7 +129,7 @@ tags:
 - runFlow: ../subflows/open-calendar.yaml
 - extendedWaitUntil:
     notVisible:
-      id: "period_chip_${output.periodId}"
+      id: "calendar_week_period_bar"
     timeout: 20000
 - tapOn:
     id: "calendar_options"
@@ -142,11 +140,11 @@ tags:
     point: "96%,50%"
 - extendedWaitUntil:
     visible:
-      id: "period_chip_${output.periodId}"
+      id: "calendar_week_period_bar"
     timeout: 20000
 
 - tapOn:
-    id: "period_chip_${output.periodId}"
+    id: "calendar_week_period_bar"
 - extendedWaitUntil:
     visible:
       id: "period_form"
