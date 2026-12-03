@@ -7,6 +7,7 @@ import aio_pika
 
 from app.background.connection import PROACTION_QUEUE, get_channel
 from app.background.message_notification import message_link, message_preview, notify_message
+from app.background.work_runner import work_runner
 from app.config import settings
 from app.container import container
 from app.db.journal_repository import journal_repo
@@ -20,6 +21,7 @@ from app.domain.proactions.triage import KIND_CHECK, Delivery, decide
 from app.domain.proactions.verdict import read_verdict
 from app.domain.trips import is_retired_trip_check, is_silent_trip_run
 from app.domain.user.timezone import resolve_user_timezone
+from app.domain.work.resume import work_id_of
 from app.error_tracking import PROACTION_FAILED, capture_signal
 from app.llm.context_summary import context_summarizer
 from app.llm.gateway import LLMGateway
@@ -109,6 +111,8 @@ async def execute_proaction(gateway: LLMGateway, proaction: Proaction, *, dry_ru
     proaction_id = proaction.id
 
     if dry_run:
+        if work_id_of(proaction.prompt) is not None:
+            return {"status": proaction.status, "message": None, "toolCalls": []}
         result = await gateway.proaction(
             proaction.prompt,
             proaction.user_id,
@@ -124,6 +128,12 @@ async def execute_proaction(gateway: LLMGateway, proaction: Proaction, *, dry_ru
             "toolCalls": result.get("tool_calls", []),
             "simulatedTools": result.get("simulated_tools", []),
         }
+
+    if (work_id := work_id_of(proaction.prompt)) is not None:
+        # A waiting work comes back (MAG-1083): its run speaks through its own report, this one is silent.
+        await work_runner.resume(work_id, proaction.user_id)
+        await _record(proaction, "completed", response="", delivery="none")
+        return {"status": "completed", "message": None, "toolCalls": []}
 
     if is_retired_trip_check(proaction.summary):
         # Programmed before MAG-730 moved the checks to the API's cron: nothing left to do, no model woken.
