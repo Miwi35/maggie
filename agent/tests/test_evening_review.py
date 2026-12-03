@@ -383,7 +383,8 @@ async def test_the_review_is_a_journal_line_with_its_usage(review_db):
     chat_turn(review_db, "t2", AT + timedelta(hours=1), "Ajoute le pain")
     miss = OK | {"verdict": "miss", "motif": "Rien ajouté.", "scope": "generic", "proposal": {"suggestion": "s"}}
 
-    await review(FakeJudge(OK, miss))
+    with patch("app.review.evening.report", AsyncMock(return_value=True)):
+        await review(FakeJudge(OK, miss))
 
     [line] = journal(review_db)
     assert (line.summary, line.day) == ("2 tours relus · 1 ratés · 0 corrections · 1 suggestions", "2026-12-01")

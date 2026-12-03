@@ -37,6 +37,7 @@ from app.llm.models import REVIEW, effort_kwargs, model_for
 from app.memory.ulid import is_ulid
 from app.metrics import record_llm_usage, turn_usage, usage_kwargs
 from app.review.apply import APPLIED_PROPOSITION, APPLIED_SUGGESTION, APPLIED_VERSION, apply_proposal
+from app.review.report import report
 from app.skills.index import skill_index
 
 logger = logging.getLogger(__name__)
@@ -241,6 +242,7 @@ class EveningReview:
             await apply_proposal(
                 review, user_id=user_id, turn_at=turn_at.get(review.turn_id), client=self.client
             )
+        await report(self.client, user_id, filed)
         misses = sum(1 for review in filed if review.verdict == VERDICT_MISS)
         applied = [(review.proposal or {}).get("applied") for review in filed]
         versions, proposals = applied.count(APPLIED_VERSION), applied.count(APPLIED_PROPOSITION)
