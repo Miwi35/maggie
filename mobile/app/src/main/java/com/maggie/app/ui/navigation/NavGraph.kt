@@ -2019,7 +2019,10 @@ fun NavGraph() {
                         )
                     }
                     composable(Screen.Work.route) {
-                        WorkScreen(onBack = { navController.popBackStack() })
+                        WorkScreen(onBack = {
+                            navController.popBackStack()
+                            openChat()
+                        })
                     }
                     composable(Screen.Cookbook.route) {
                         val paneRecipeId = detailRecipeId
