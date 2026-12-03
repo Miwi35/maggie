@@ -77,7 +77,7 @@ describe('WorkTab (MAG-1091)', () => {
     const rows = await screen.findAllByTestId('work-row')
     expect(within(rows[0]).getByText('2 étapes sur 4 · je compare les trois magasins')).toBeInTheDocument()
     expect(within(rows[0]).getByText('En cours')).toBeInTheDocument()
-    expect(within(rows[0]).getByText('—')).toBeInTheDocument()
+    expect(within(rows[0]).getAllByText('—')).toHaveLength(2)
     expect(within(rows[1]).getByText(/^ouvert le 26 nov\.?$/)).toBeInTheDocument()
     expect(within(rows[1]).getByText('En attente')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Le virement sur le compte courant')).toBeInTheDocument()
