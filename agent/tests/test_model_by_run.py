@@ -43,6 +43,7 @@ def test_the_two_models_differ():
         (models.RECALL_PLAN, HAIKU),
         (models.SKILL_CLEANUP, HAIKU),
         (models.REVIEW, SONNET),
+        (models.REVIEW_REPORT, SONNET),
     ],
 )
 def test_each_kind_of_run_has_its_model(run, expected):
@@ -52,7 +53,8 @@ def test_each_kind_of_run_has_its_model(run, expected):
 def test_every_kind_of_run_is_in_the_table():
     kinds = {models.CHAT, models.PLANNING, models.DIGEST, models.TRIP, models.NIGHT, models.PROACTION,
         models.UTILITY, models.APPROVAL_REPLY, models.CHECKER,
-        models.RECALL_PLAN, models.SKILL_CLEANUP, models.REVIEW}
+        models.RECALL_PLAN, models.SKILL_CLEANUP, models.REVIEW,
+        models.REVIEW_REPORT}
     assert kinds == set(MODEL_BY_RUN)
 
 
@@ -193,3 +195,7 @@ async def test_a_journal_run_keeps_its_model(journal_db):
 
 def test_the_evening_review_thinks_at_high_effort():
     assert effort_for(models.REVIEW) == "high"
+
+
+def test_the_evening_message_thinks_at_low_effort():
+    assert effort_for(models.REVIEW_REPORT) == "low"

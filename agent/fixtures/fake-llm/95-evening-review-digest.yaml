@@ -1,0 +1,10 @@
+# « Le digest de ce matin était trop long » (MAG-1092): Maggie answers without a tool; the evening review then
+# files the turn as a miss (`00-evening-review-digest-miss.yaml`).
+name: evening-review-digest
+description: A plain answer about the digest, with no tool.
+
+match:
+  user_matches: "le digest de ce matin était trop long"
+
+turns:
+  - text: "Entendu monsieur, je le note."

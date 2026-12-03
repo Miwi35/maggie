@@ -342,6 +342,23 @@ class TestMatching:
         assert valid_answer(json.loads(text_of(answer)))
         assert json.loads(text_of(answer))["type"] == "créer un événement"
 
+    async def test_the_digest_miss_scenario_wins_over_the_default_review(self):
+        from app.review.evening import SYSTEM_PROMPT as REVIEW_PROMPT
+        from app.review.evening import valid_answer
+        from app.review.report import SYSTEM_PROMPT as REPORT_PROMPT
+
+        client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
+        context = json.dumps(
+            {"tour": {"message_du_proprietaire": "Le digest de ce matin était trop long"}}, ensure_ascii=False
+        )
+
+        answer = json.loads(text_of(await ask(client, context, system=REVIEW_PROMPT)))
+
+        assert valid_answer(answer)
+        assert (answer["verdict"], answer["scope"], answer["rule"]) == ("miss", "personal", {"kind": "skill", "key": "digest"})
+        assert answer["proposal"]["new_text"] == "Digest en trois phrases au plus."
+        assert "digest" in text_of(await ask(client, "{}", system=REPORT_PROMPT))
+
     async def test_any_other_written_message_gets_no_recall_plan(self):
         client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
         message = (
