@@ -68,6 +68,7 @@ import com.maggie.app.data.mercure.MercureService
 import com.maggie.app.data.repository.AgendaCardRepository
 import com.maggie.app.data.repository.AgendaRepository
 import com.maggie.app.data.repository.ApprovalRepository
+import com.maggie.app.data.repository.WorkRepository
 import com.maggie.app.data.repository.CalendarCacheFeed
 import com.maggie.app.data.repository.ChatUnreadRepository
 import com.maggie.app.data.repository.ProviderStatusRepository
@@ -219,6 +220,7 @@ import com.maggie.app.ui.screens.login.LoginViewModel
 import com.maggie.app.ui.interruption.InterruptionViewModel
 import com.maggie.app.ui.interruption.InterruptionsListViewModel
 import com.maggie.app.ui.screens.proactions.ProactionViewModel
+import com.maggie.app.ui.screens.work.WorkViewModel
 import com.maggie.app.ui.screens.search.SearchViewModel
 import com.maggie.app.ui.screens.tasks.BravoViewModel
 import com.maggie.app.ui.screens.tasks.RoutinesViewModel
@@ -446,6 +448,7 @@ class MaggieApp : Application() {
                 )
             }
             single { ApprovalRepository(get(), get(), get()) }
+            single { WorkRepository(get(), get(), get()) }
             single { AgendaRepository(get(), get()) }
             single { CalendarCacheFeed(get(), get(), get(), get()) }
             single { RecipeRepository(get(), get()) }
@@ -533,7 +536,7 @@ class MaggieApp : Application() {
             viewModel { params -> FullCalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.getOrNull<String>()) }
             viewModel {
                 val car = get<SharedCarConnection>()
-                ChatViewModel(get(), get(), get(), get(), get(), get(), inCar = car::isConnected, tasks = get(), clearMessagesTray = { PushNotifier(androidContext()).closeConversation() })
+                ChatViewModel(get(), get(), get(), get(), get(), get(), inCar = car::isConnected, tasks = get(), workRepository = get(), clearMessagesTray = { PushNotifier(androidContext()).closeConversation() })
             }
             viewModel { ContextViewModel(get(), get(), get()) }
             viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
@@ -562,6 +565,7 @@ class MaggieApp : Application() {
             }
             viewModel { SearchViewModel(get()) }
             viewModel { ProactionViewModel(get(), get(), get()) }
+            viewModel { WorkViewModel(get()) }
             viewModel { RecipeListViewModel(get(), get(), get(), get()) }
             viewModel { IngredientListViewModel(get()) }
             viewModel { (ingredientId: String?) -> IngredientDetailViewModel(ingredientId, get()) }

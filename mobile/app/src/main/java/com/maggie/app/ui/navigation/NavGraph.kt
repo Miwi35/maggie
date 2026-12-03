@@ -245,6 +245,7 @@ import com.maggie.app.ui.screens.chat.ChatScreen
 import com.maggie.app.ui.screens.proactions.ProactionDetailContent
 import com.maggie.app.ui.screens.proactions.ProactionDetailSheet
 import com.maggie.app.ui.screens.proactions.ProactionScreen
+import com.maggie.app.ui.screens.work.WorkScreen
 import com.maggie.app.ui.screens.search.SearchScreen
 import com.maggie.app.ui.screens.shared.EventCreateScreen
 import com.maggie.app.ui.screens.shared.EventDetailContent
@@ -308,6 +309,7 @@ sealed class Screen(val route: String, val label: String) {
     data object Settings : Screen("settings", "Réglages")
     data object Search : Screen("search", "Rechercher")
     data object Proactions : Screen("proactions", "Proactions")
+    data object Work : Screen("maggie_work", "Travaux")
     data object Cookbook : Screen("cookbook", "Cuisine")
     data object Grocery : Screen("grocery", "Courses")
     /** Santé › Suivi (MAG-706): the body measurements, the module's home. */
@@ -1516,6 +1518,7 @@ fun NavGraph() {
                         onOpenTask = { navController.navigate(DeepLinks.taskRoute(it)) },
                         onOpenDigest = { navController.navigate(DeepLinks.digestRoute(it)) },
                         onOpenBilan = { navController.navigate(Screen.BilanActivity.route) },
+                        onOpenWork = { navController.navigate(Screen.Work.route) },
                     )
                 }
             } else {
@@ -1718,6 +1721,7 @@ fun NavGraph() {
                             onOpenTask = { navController.navigate(DeepLinks.taskRoute(it)) },
                             onOpenDigest = { navController.navigate(DeepLinks.digestRoute(it)) },
                             onOpenBilan = { navController.navigate(Screen.BilanActivity.route) },
+                            onOpenWork = { navController.navigate(Screen.Work.route) },
                         )
                     }
                     composable(
@@ -2013,6 +2017,9 @@ fun NavGraph() {
                         ProactionScreen(
                             onBack = { navController.popBackStack() },
                         )
+                    }
+                    composable(Screen.Work.route) {
+                        WorkScreen(onBack = { navController.popBackStack() })
                     }
                     composable(Screen.Cookbook.route) {
                         val paneRecipeId = detailRecipeId
@@ -2760,6 +2767,10 @@ fun NavGraph() {
             onOpenBilan = {
                 showChatSheet = false
                 navController.navigate(Screen.BilanActivity.route)
+            },
+            onOpenWork = {
+                showChatSheet = false
+                navController.navigate(Screen.Work.route)
             },
         )
     }
