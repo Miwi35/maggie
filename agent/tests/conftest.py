@@ -272,6 +272,7 @@ def agent_db(tmp_path):
     from app.db.memory_model import Memory
     from app.db.rule_version_model import RuleVersion
     from app.db.skill_model import Skill
+    from app.db.turn_review_model import TurnReview
     from app.skills.store import skill_files
 
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
@@ -280,6 +281,7 @@ def agent_db(tmp_path):
     Skill.__table__.create(engine)
     MemoryOutbox.__table__.create(engine)
     RuleVersion.__table__.create(engine)
+    TurnReview.__table__.create(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
 
     def open_session():
