@@ -127,3 +127,56 @@ test('a waiting work comes back from its proaction, and its report lands in the 
     })
     .toBe('done')
 })
+
+/**
+ * The activity line of a work in progress, and Réglages › Maggie › Travaux (MAG-1091).
+ *
+ * 07z-work-mutuelle-open.yaml opens the work and 07y-work-mutuelle-run.yaml has its run end
+ * waiting for the transfer, with a next check tomorrow at 9:00.
+ */
+test('a work in progress shows its line in the chat, its row in the settings, and stops from there', async ({ page }) => {
+  // Given no work, When the owner asks to watch the mutuelle refund…
+  await new HomePage(page).open()
+  const chat = new ChatPanel(page)
+  await chat.send('Surveille le remboursement de la mutuelle et préviens-moi quand il arrive.')
+
+  // Then the line sits under the answer, with the stop button.
+  await expect(chat.bubbles('Je m\'en occupe, monsieur. Je vous préviens quand il arrive.')).toHaveCount(1)
+  const line = chat.workLine('Remboursement de la mutuelle')
+  await expect(line).toContainText('J\'attends le virement de la mutuelle…', { timeout: 30_000 })
+  await expect(chat.workLineStop).toBeVisible()
+
+  // When he clicks the line, Then the Travaux tab shows the work waiting.
+  await line.getByTestId('work-line-now').click()
+  await expect(page).toHaveURL(/settings\/agent\?tab=travaux/)
+  const row = page.getByTestId('work-row').filter({ hasText: 'Remboursement de la mutuelle' })
+  await expect(row).toContainText('En attente')
+  await expect(row).toContainText('Le virement sur le compte courant')
+  await expect(row).toContainText('demain 9:00')
+
+  // When he stops it from the row, Then it moves to « Terminés ».
+  await row.getByRole('button', { name: 'Arrêter' }).click()
+  await expect(row).toHaveCount(0)
+  await expect(page.getByTestId('work-finished-row').filter({ hasText: 'Remboursement de la mutuelle' })).toBeVisible()
+
+  // And in the chat the line is gone and the stop line is in the thread.
+  await expect(line).toHaveCount(0)
+  await expect(chat.bubbles('Travail arrêté : ce qui était fait reste fait')).toBeVisible()
+})
+
+test('Arrêter on the line of a work takes its card away and leaves the stop line (MAG-1091)', async ({ page }) => {
+  // Given the work « Tri des vieilles tâches » and its deletion card in the chat…
+  await new HomePage(page).open()
+  const chat = new ChatPanel(page)
+  await chat.send('Fais le tri dans mes vieilles tâches et supprime celles qui traînent.')
+  const card = chat.approvalCards.first()
+  await expect(card).toHaveAttribute('data-status', 'pending', { timeout: 30_000 })
+
+  // When he clicks « Arrêter » on the activity line…
+  await chat.workLine('Tri des vieilles tâches').getByTestId('work-line-stop').click()
+
+  // Then the card is taken away and the line says the work stopped.
+  await expect(card).toHaveAttribute('data-status', 'denied')
+  await expect(chat.workLine('Tri des vieilles tâches')).toHaveCount(0)
+  await expect(chat.bubbles('Travail arrêté : ce qui était fait reste fait')).toBeVisible()
+})

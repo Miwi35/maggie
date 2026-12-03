@@ -47,6 +47,8 @@ import { MaggieAvatar } from '../maggie/MaggieAvatar'
 import { SIDEBAR_WIDTH } from './panelSize'
 import { ToolCallList } from '../mind/ToolCallList'
 import { ChatBubble, DecisionLine } from './ChatBubble'
+import { WorkActivityLine } from './WorkActivityLine'
+import { useWorks } from '../../hooks/useWorks'
 import { MessageFeedback } from './MessageFeedback'
 import type { FeedbackRating } from './MessageFeedback'
 import { ThreadsDialog } from './ThreadsDialog'
@@ -328,6 +330,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
     const transcription = useTranscription()
     const isNarrow = useNarrowScreen()
     const { approvals, approve, deny, receive: receiveApproval } = useApprovals()
+    const { works, receive: receiveWork, stop: stopWork } = useWorks()
     const unread = useChatUnread()
     const { markRead: markChatRead } = unread
     const separatorDoneRef = useRef(false)
@@ -815,6 +818,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
         try {
           const data = JSON.parse(raw)
           if (receiveApproval(data)) return
+          if (receiveWork(data)) return
           if (data.deleted && data.id) {
             if (contextsRef.current.some((c) => c.id === data.id)) {
               contextsRef.current = contextsRef.current.filter((c) => c.id !== data.id)
@@ -840,7 +844,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
           // Ignore malformed messages
         }
       })
-    }, [onContextsChange, receiveApproval])
+    }, [onContextsChange, receiveApproval, receiveWork])
 
     // --- Deleting a thread or a message, undoable (MAG-342) ---
     //
@@ -1546,6 +1550,11 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                               onRate={(rating, comment) => void rateMessage(msg, rating, comment)}
                             />
                           )}
+                          {works
+                            .filter((w) => w.answerMessageId === msg.id)
+                            .map((w) => (
+                              <WorkActivityLine key={w.id} work={w} onStop={stopWork} />
+                            ))}
                           {msg.id === unansweredId && (
                             <Box
                               data-testid="chat-send-failed"
@@ -1568,6 +1577,11 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                         <Linkified text={streamingText} />
                       </ChatBubble>
                     )}
+                    {works
+                      .filter((w) => !w.answerMessageId || !messages.some((m) => m.id === w.answerMessageId))
+                      .map((w) => (
+                        <WorkActivityLine key={w.id} work={w} onStop={stopWork} />
+                      ))}
                     {approvals.map((approval) => (
                       <ApprovalCard key={approval.id} approval={approval} onApprove={approve} onDeny={deny} />
                     ))}

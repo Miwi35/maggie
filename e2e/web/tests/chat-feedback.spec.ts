@@ -71,7 +71,7 @@ test('a thumb down with a comment becomes a proposed directive, applied only onc
 
   // When the owner asks for the thumbs to be read, the directive is proposed — and not applied.
   await page.goto(adminUrl(ROUTES.agentSettings))
-  await page.getByRole('tab', { name: 'Instructions' }).click()
+  await page.getByRole('tab', { name: 'Consignes' }).click()
   const proposals = page.getByTestId('style-proposals')
   await proposals.getByRole('button', { name: 'Analyser mes retours' }).click()
   await expect(proposals.getByRole('textbox', { name: 'Directive proposée' }).first()).toHaveValue(DIRECTIVE)
