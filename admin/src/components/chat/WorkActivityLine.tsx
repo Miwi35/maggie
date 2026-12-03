@@ -59,7 +59,7 @@ export const WorkActivityLine = ({ work, onStop }: WorkActivityLineProps) => {
         <Typography noWrap data-testid="work-line-now" sx={{ fontSize: 13 }}>
           {work.now || work.title}…
         </Typography>
-        <Typography noWrap data-testid="work-line-detail" sx={{ fontSize: 12, color: 'text.secondary' }}>
+        <Typography data-testid="work-line-detail" sx={{ fontSize: 12, color: 'text.secondary' }}>
           {work.title}
           {steps ? ` · ${steps}` : ''}
         </Typography>
