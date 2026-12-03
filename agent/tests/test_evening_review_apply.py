@@ -25,9 +25,7 @@ SKILL = ("agenda", "Quand on parle d'agenda", ["agenda"], "Crée l'événement s
 
 @pytest.fixture()
 def apply_db(agent_db):
-    """The agent database of `agent_db`, with the table of the tagged runs, and a skill index of the test."""
-    engine = agent_db.kw["bind"]
-    TurnReview.__table__.create(engine)
+    """The agent database of `agent_db`, and a skill index of the test."""
 
     def open_session():
         return _SyncSessionAsAsync(agent_db())

@@ -6,6 +6,8 @@ from sqlalchemy import func, select
 
 from app.db.agent_engine import agent_session
 from app.db.rule_version_model import RuleVersion
+from app.db.turn_review_repository import turn_review_repo
+from app.review.compaction import compaction_note, merge_note
 from app.runtime.trace import current_turn_id
 
 
@@ -45,6 +47,11 @@ class RuleVersionRepository:
         if latest is not None and dict(latest.snapshot or {}) == snapshot:
             return int(latest.version)
         version = (int(latest.version) if latest is not None else 0) + 1
+        if latest is not None:
+            taken = await turn_review_repo.take_for_version(session, kind, key, int(latest.version))
+            added = compaction_note(taken)
+            if added is not None:
+                latest.note = merge_note(latest.note, added)
         session.add(
             RuleVersion(
                 user_id=user_id,

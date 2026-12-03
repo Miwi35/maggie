@@ -8,6 +8,8 @@ from app.db.agent_engine import agent_session
 from app.db.journal_model import REVIEW, JournalRun
 from app.db.turn_review_model import TurnReview, TurnType
 
+GENERIC = "generic"
+
 
 class TurnReviewRepository:
     async def types(self) -> list[TurnType]:
@@ -31,6 +33,20 @@ class TurnReviewRepository:
                 select(TurnReview.turn_id).where(TurnReview.user_id == user_id, TurnReview.turn_id.in_(turn_ids))
             )
             return set(result.scalars().all())
+
+    async def take_for_version(self, session, kind: str, key: str, version: int) -> list[TurnReview]:
+        """Read then delete, in the caller's session, the runs judged under one version of a personal rule."""
+        if kind == GENERIC:
+            return []
+        result = await session.execute(
+            select(TurnReview)
+            .where(TurnReview.rule_kind == kind, TurnReview.rule_key == key, TurnReview.rule_version == str(version))
+            .order_by(TurnReview.created_at.asc())
+        )
+        taken = list(result.scalars().all())
+        for review in taken:
+            await session.delete(review)
+        return taken
 
     async def store(self, review: TurnReview) -> TurnReview:
         async with agent_session() as session:
