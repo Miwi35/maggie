@@ -70,6 +70,14 @@ class WorkRepository:
             )
             return list(result.scalars().all())
 
+    async def find_stale_running(self, older_than: datetime) -> list[Work]:
+        """Running works untouched since `older_than`: the runs of a process that was killed (MAG-1083)."""
+        async with agent_session() as session:
+            result = await session.execute(
+                select(Work).where(Work.status == WorkStatus.RUNNING, Work.updated_at < older_than)
+            )
+            return list(result.scalars().all())
+
     async def update(self, work_id: str, **fields) -> Work | None:
         """Write the fields given on a work still active; None when it is gone or finished."""
         async with agent_session() as session:

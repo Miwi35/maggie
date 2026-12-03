@@ -466,7 +466,7 @@ def test_the_next_turn_reads_the_work_stopped_line():
     )
 
 
-async def test_shutdown_cancels_the_runs_and_leaves_them_running(work_db, thread):
+async def test_shutdown_cancels_the_runs_and_leaves_the_work_waiting_for_its_resume(work_db, thread):
     work = await open_work()
     started = asyncio.Event()
 
@@ -485,7 +485,7 @@ async def test_shutdown_cancels_the_runs_and_leaves_them_running(work_db, thread
         await asyncio.wait_for(started.wait(), 1)
         await work_runner.shutdown()
 
-    assert (await work_repo.get(work.id)).status is WorkStatus.RUNNING
+    assert (await work_repo.get(work.id)).status is WorkStatus.WAITING
 
 
 # --- the fake-model scenarios ---

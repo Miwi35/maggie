@@ -144,6 +144,8 @@ async def lifespan(app: FastAPI):
     # A turn lost with the previous process is answered (or given up on) now, and again
     # every half-minute for the ones a process shutting down hands over later.
     turn_runner.start_sweeper(container.streaming_gateway)
+    with contextlib.suppress(Exception):
+        await work_runner.resume_orphans()
 
     # The memory folder: the first pass rehydrates the local copy from the bucket (the pod has no
     # disk to keep), then it keeps both in step. A bucket that is down is not a reason not to start.

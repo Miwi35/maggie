@@ -1,12 +1,15 @@
 """Writing a work in progress, then telling Mercure (MAG-1081). The repository only does the SQL."""
 
 import logging
+from datetime import datetime
 
 from app.db.models import DECISION_ROLE
 from app.db.work_model import ACTIVE, Work, WorkStatus
 from app.db.work_repository import work_repo
 from app.domain.conversation.service import message_service
+from app.domain.proactions import api as proactions_api
 from app.domain.work.errors import WorkFinished, WorkNotFound
+from app.domain.work.resume import resume_prompt, resume_summary
 from app.llm.replace import abandon_approval_ids
 from app.mercure import topics
 from app.mercure.publisher import MercurePublisher
@@ -43,6 +46,21 @@ class WorkService:
             await self._publish(work)
         return work
 
+    async def wait(self, work: Work, at: datetime, **fields) -> Work | None:
+        """Leave the work `waiting` and lay down the proaction that brings it back at `at` (MAG-1083).
+
+        A scheduling that fails is logged: the work stays `waiting` with no proaction, and the next start takes it up.
+        """
+        proaction_id = work.proaction_id
+        try:
+            scheduled = await proactions_api.schedule(
+                str(work.user_id), resume_prompt(work), at, summary=resume_summary(work)
+            )
+            proaction_id = scheduled.id
+        except Exception as e:
+            logger.error(f"Could not schedule the resume of work {work.id}: {e}")
+        return await self.update(work.id, status=WorkStatus.WAITING, next_check=at, proaction_id=proaction_id, **fields)
+
     async def stoppable(self, work_id: str, user_id: str) -> Work:
         """The user's work, still active: what a stop may act on."""
         work = await work_repo.get_for_user(user_id, work_id)
@@ -58,7 +76,13 @@ class WorkService:
         Nothing of the work runs any more: a withdrawn card is `denied`. What was done stays done. A step that
         fails is logged and does not keep the next one from running.
         """
-        await self.stoppable(work_id, user_id)
+        current = await self.stoppable(work_id, user_id)
+        if current.proaction_id and current.status is WorkStatus.WAITING:
+            try:
+                await proactions_api.cancel(user_id, current.proaction_id)
+            except Exception as e:
+                # The resume will find a stopped work and do nothing.
+                logger.warning(f"Could not cancel the resume of work {work_id}: {e}")
         work = await self.finish(work_id, WorkStatus.STOPPED)
         if work is None:
             raise WorkFinished()

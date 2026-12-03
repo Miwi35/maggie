@@ -85,13 +85,19 @@ CHECK_VERDICT_RULES = (
 )
 
 
-def work_message(work) -> str:
-    """The turn the work run answers: what was asked, when it is finished, the steps as they stand."""
+def work_message(work, *, resumed: bool = False) -> str:
+    """The turn the work run answers: what was asked, when it is finished, the steps as they stand.
+
+    A resumed work (MAG-1083) also says where it stood: what it was doing and what it was waiting for.
+    """
     steps = "\n".join(f"- [{'x' if step.get('done') else ' '}] {step.get('label', '')}" for step in (work.steps or []))
-    return (
-        f"[Travail en cours] {work.title}\n\nDemande : {work.request}\n"
+    message = (
+        f"[Travail en cours{' · reprise' if resumed else ''}] {work.title}\n\nDemande : {work.request}\n"
         f"Terminé quand : {work.done_when or '—'}\nÉtapes :\n{steps or '—'}"
     )
+    if resumed:
+        message += f"\nEn cours : {work.now or '—'}\nJ'attendais : {work.waiting_for or '—'}"
+    return message
 
 
 def signaled_topics_section(signaled_topics: list[dict] | tuple[dict, ...]) -> str:
@@ -279,7 +285,9 @@ class LLMGateway:
         # chosen to deliver it, through `proaction_context`, so a run that says nothing opens none.
         return result
 
-    async def work(self, work, on_held: Callable[[str], Awaitable[None]] | None = None) -> dict:
+    async def work(
+        self, work, *, resumed: bool = False, on_held: Callable[[str], Awaitable[None]] | None = None
+    ) -> dict:
         """Run a work in progress in the background (MAG-1081): Maggie herself, with the chat's tools and prefix.
 
         Its writes go through the checker, with the owner's message that opened the work for his words; the id of
@@ -309,7 +317,8 @@ class LLMGateway:
             about=work.request,
             source="work",
         )
-        messages = await build_history(user_id, context_id=work.context_id, pending_message=work_message(work), tz=tz)
+        pending = work_message(work, resumed=resumed)
+        messages = await build_history(user_id, context_id=work.context_id, pending_message=pending, tz=tz)
 
         model = model_for(CHAT)
         try:

@@ -1,0 +1,10 @@
+# Named 07v so it is read before 07y and 07z: the resumed run of a waiting work (MAG-1083) ends on its report.
+name: work-mutuelle-resume
+description: The resumed run of the « Remboursement de la mutuelle » work — the transfer has arrived.
+
+match:
+  system_contains: "Tu travailles en tâche de fond"
+  user_contains: ["travail en cours · reprise", "Remboursement de la mutuelle"]
+
+turns:
+  - text: "Le remboursement de la mutuelle est arrivé : 42 € sur le compte courant."

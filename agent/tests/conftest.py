@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
 
@@ -251,6 +252,8 @@ def work_db():
     with (
         patch("app.db.work_repository.agent_session", open_session),
         patch.object(work_service.publisher, "publish", new=published),
+        patch("app.domain.work.service.proactions_api.schedule", AsyncMock(return_value=SimpleNamespace(id="p-1"))),
+        patch("app.domain.work.service.proactions_api.cancel", AsyncMock()),
     ):
         yield PendingDb(session=open_session, published=published)
     engine.dispose()
