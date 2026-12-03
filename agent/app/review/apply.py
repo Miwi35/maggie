@@ -7,7 +7,7 @@ owner. What the proposal became is kept under `proposal.applied`.
 """
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.db.instruction_model import InstructionKind
@@ -16,13 +16,17 @@ from app.db.rule_version_model import AUTHOR_REVIEW, RULE_INSTRUCTION, RULE_SKIL
 from app.db.turn_review_model import TurnReview
 from app.db.turn_review_repository import turn_review_repo
 from app.domain.instructions.service import instruction_service
+from app.skills.cleanup import clean_skill
 from app.skills.index import PassageNotFound, SkillLocked, skill_index
 
 logger = logging.getLogger(__name__)
 
 APPLIED_VERSION = "version"
 APPLIED_PROPOSITION = "proposition"
+APPLIED_SUGGESTION = "suggestion"
+APPLIED_DUPLICATE = "duplicate"
 APPLIED_SKIPPED = "skipped"
+SUGGESTION_WINDOW = timedelta(days=30)
 
 
 def _text(proposal: dict, key: str) -> str | None:
@@ -30,7 +34,9 @@ def _text(proposal: dict, key: str) -> str | None:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
-async def apply_proposal(review: TurnReview, *, user_id: str, turn_at: datetime | None = None) -> str | None:
+async def apply_proposal(
+    review: TurnReview, *, user_id: str, turn_at: datetime | None = None, client: Any = None
+) -> str | None:
     """Apply the proposal of a missed run by the rules above; None when it has nothing to apply.
 
     Never raises: a write that fails is `skipped` and the review goes on.
@@ -39,13 +45,31 @@ async def apply_proposal(review: TurnReview, *, user_id: str, turn_at: datetime 
     if review.verdict != "miss" or not isinstance(proposal, dict):
         return None
     try:
-        applied = await _apply(review, proposal, user_id, turn_at or review.created_at)
+        if review.scope == "generic":
+            applied, proposal = await _suggest(review, proposal, user_id, client)
+        else:
+            applied = await _apply(review, proposal, user_id, turn_at or review.created_at)
     except Exception as e:
         logger.warning("Evening review of %s: the proposal for %s could not be applied: %s", user_id, review.turn_id, e)
         applied = APPLIED_SKIPPED
-    await turn_review_repo.set_proposal(review.id, {**proposal, "applied": applied})
     review.proposal = {**proposal, "applied": applied}
+    await turn_review_repo.set_proposal(review.id, review.proposal)
     return applied
+
+
+async def _suggest(review: TurnReview, proposal: dict, user_id: str, client: Any) -> tuple[str, dict]:
+    """A miss of the generic behaviour: a ticket suggestion in generic words, kept on the run and said to the owner.
+
+    The same type and rule suggested in the last 30 days is not repeated. The text goes through the cleanup of
+    personal details first."""
+    text = _text(proposal, "suggestion")
+    if text is None:
+        return APPLIED_SKIPPED, proposal
+    since = datetime.now(UTC) - SUGGESTION_WINDOW
+    if await turn_review_repo.is_duplicate(user_id, review.type, review.rule_key, since):
+        return APPLIED_DUPLICATE, proposal
+    cleaned = await clean_skill(client, user_id, description=None, content=text)
+    return APPLIED_SUGGESTION, {**proposal, "suggestion": cleaned.content}
 
 
 async def _apply(review: TurnReview, proposal: dict, user_id: str, turn_at: datetime | None) -> str:

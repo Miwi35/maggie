@@ -1,6 +1,8 @@
 """What the evening review does with a proposal (MAG-1092): written as a version of the rule, or only proposed."""
 
-from datetime import UTC, datetime
+import json
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -44,7 +46,7 @@ def miss(rule_kind: str, rule_key: str, proposal: dict | None, *, scope: str = "
     return TurnReview(
         id="r1", user_id=USER, turn_id="t1", day="2026-11-30", type="créer un événement", verdict="miss",
         rule_kind=rule_kind, rule_key=rule_key, rule_version="1", motif="Pas d'événement créé.", scope=scope,
-        actions=[], proposal=proposal, created_at=TURN_AT,
+        actions=[], proposal=proposal, created_at=datetime.now(UTC),
     )  # fmt: skip
 
 
@@ -138,3 +140,46 @@ async def test_a_failed_write_is_skipped_and_the_review_goes_on(apply_db):
 
     assert applied == "skipped"
     assert review.proposal["applied"] == "skipped"
+
+
+class FakeCleaner:
+    """A client whose cleanup answers with the text it is told to, and keeps what it was asked."""
+
+    def __init__(self, content: str):
+        self.content, self.calls = content, []
+        self.messages = SimpleNamespace(create=self.create)
+
+    async def create(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(
+            content=[SimpleNamespace(text=json.dumps({"description": None, "content": self.content}))],
+            usage=SimpleNamespace(input_tokens=10, output_tokens=5),
+        )
+
+
+async def test_a_generic_miss_becomes_a_cleaned_suggestion(apply_db):
+    cleaner = FakeCleaner("Le rappel d'un rendez-vous devrait citer son lieu.")
+    proposal = {"suggestion": "Le rappel du dentiste de Mme Martin devrait citer son lieu."}
+    review = await filed(miss("generic", None, proposal, scope="generic"))
+
+    applied = await apply_proposal(review, user_id=USER, client=cleaner)
+
+    assert applied == "suggestion"
+    assert review.proposal == {
+        "suggestion": "Le rappel d'un rendez-vous devrait citer son lieu.",
+        "applied": "suggestion",
+    }
+    assert "Mme Martin" in cleaner.calls[0]["messages"][0]["content"]
+
+
+async def test_the_same_suggestion_within_30_days_is_not_repeated(apply_db):
+    suggestion = {"suggestion": "Le rappel devrait citer son lieu."}
+    first = await filed(miss("generic", None, suggestion, scope="generic"))
+    assert await apply_proposal(first, user_id=USER, client=FakeCleaner(suggestion["suggestion"])) == "suggestion"
+    again = miss("generic", None, suggestion, scope="generic")
+    again.id, again.turn_id = "r2", "t2"
+
+    assert await apply_proposal(await filed(again), user_id=USER, client=FakeCleaner("x")) == "duplicate"
+    assert again.proposal["applied"] == "duplicate"
+
+    assert not await turn_review_repo.is_duplicate(USER, first.type, None, datetime.now(UTC) + timedelta(days=1))

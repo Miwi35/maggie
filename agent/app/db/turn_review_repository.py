@@ -47,6 +47,19 @@ class TurnReviewRepository:
                 kept.proposal = proposal
                 await session.commit()
 
+    async def is_duplicate(self, user_id: str, type_: str, rule_key: str | None, since: datetime) -> bool:
+        """Whether a suggestion of this type and rule was already kept since `since`."""
+        async with agent_session() as session:
+            result = await session.execute(
+                select(TurnReview.proposal).where(
+                    TurnReview.user_id == user_id,
+                    TurnReview.type == type_,
+                    TurnReview.rule_key.is_(None) if rule_key is None else TurnReview.rule_key == rule_key,
+                    TurnReview.created_at >= since,
+                )
+            )
+            return any((proposal or {}).get("applied") == "suggestion" for proposal in result.scalars().all())
+
     async def list_for_user(self, user_id: str, limit: int = 100) -> list[TurnReview]:
         """The user's tagged runs, newest first."""
         async with agent_session() as session:
