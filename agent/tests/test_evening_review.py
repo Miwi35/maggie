@@ -199,7 +199,8 @@ async def test_a_run_keeps_the_version_of_its_rule_from_the_trace(review_db):
                  "scope": "personal", "proposal": {"old_text": "sans", "new_text": "avec", "note": "n"}}
     judge = FakeJudge(miss)
 
-    done = await review(judge)
+    with patch("app.review.evening.apply_proposal", AsyncMock(return_value="proposition")):
+        done = await review(judge)
 
     filed = reviews(review_db)[0]
     assert (filed.rule_kind, filed.rule_key, filed.rule_version) == ("skill", "agenda", "2")

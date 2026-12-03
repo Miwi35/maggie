@@ -43,7 +43,11 @@ def posting():
 async def test_one_evening_message_when_something_changed():
     writer = FakeWriter()
     create, notify = posting()
-    reviews = [run("version", new_text="Digest court."), run("proposition"), run("suggestion", suggestion="Citer le lieu.")]
+    reviews = [
+        run("version", new_text="Digest court."),
+        run("proposition"),
+        run("suggestion", suggestion="Citer le lieu."),
+    ]
 
     with create as created, notify:
         assert await report(writer, USER, reviews) is True

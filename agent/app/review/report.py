@@ -29,8 +29,8 @@ dis ce que la relecture de sa journée a changé, d'après les faits que tu reç
 
 - `corrections` : des règles de Maggie qu'elle a corrigées d'elle-même (une nouvelle version) ; dis ce qui change \
 pour lui, simplement.
-- `propositions` : des corrections qu'elle n'a pas faites seule (une consigne, une compétence verrouillée) ; propose-les \
-une à une et dis-lui qu'il peut répondre ici pour qu'elle les fasse.
+- `propositions` : des corrections qu'elle n'a pas faites seule (une consigne, une compétence verrouillée) ; \
+propose-les une à une et dis-lui qu'il peut répondre ici pour qu'elle les fasse.
 - `suggestions` : des améliorations du fonctionnement de Maggie qu'il peut transmettre à l'équipe ; cite chacune \
 telle quelle, entre guillemets, sans la changer ni l'enrichir.
 
@@ -46,7 +46,9 @@ def facts_of(reviews: list[TurnReview]) -> dict[str, list[dict]]:
         applied = proposal.get("applied")
         rule = review.rule_key or review.rule_kind
         if applied == APPLIED_VERSION:
-            facts["corrections"].append({"regle": rule, "motif": review.motif, "nouveau_texte": proposal.get("new_text")})
+            facts["corrections"].append(
+                {"regle": rule, "motif": review.motif, "nouveau_texte": proposal.get("new_text")}
+            )
         elif applied == APPLIED_PROPOSITION:
             facts["propositions"].append(
                 {
