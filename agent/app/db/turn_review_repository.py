@@ -42,7 +42,7 @@ class TurnReviewRepository:
     async def set_proposal(self, review_id: str, proposal: dict) -> None:
         """Replace the proposal of a tagged run: what became of it is kept under `applied`."""
         async with agent_session() as session:
-            kept = await session.get(TurnReview, review_id)
+            kept = (await session.execute(select(TurnReview).where(TurnReview.id == review_id))).scalar_one_or_none()
             if kept is not None:
                 kept.proposal = proposal
                 await session.commit()

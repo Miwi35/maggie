@@ -348,7 +348,9 @@ class TestMatching:
         from app.review.report import SYSTEM_PROMPT as REPORT_PROMPT
 
         client = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
-        context = json.dumps({"tour": {"message_du_proprietaire": "Le digest de ce matin était trop long"}})
+        context = json.dumps(
+            {"tour": {"message_du_proprietaire": "Le digest de ce matin était trop long"}}, ensure_ascii=False
+        )
 
         answer = json.loads(text_of(await ask(client, context, system=REVIEW_PROMPT)))
 

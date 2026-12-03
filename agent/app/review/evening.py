@@ -239,9 +239,7 @@ class EveningReview:
                     filed.append(review)
         turn_at = {turn.id: turn.started_at for turn in turns}
         for review in filed:
-            await apply_proposal(
-                review, user_id=user_id, turn_at=turn_at.get(review.turn_id), client=self.client
-            )
+            await apply_proposal(review, user_id=user_id, turn_at=turn_at.get(review.turn_id), client=self.client)
         await report(self.client, user_id, filed)
         misses = sum(1 for review in filed if review.verdict == VERDICT_MISS)
         applied = [(review.proposal or {}).get("applied") for review in filed]
