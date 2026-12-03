@@ -79,8 +79,8 @@ function stubAgentApi(
 
 async function openInstructionsTab() {
   render(<AgentSettings />)
-  await waitFor(() => expect(screen.getByRole('tab', { name: 'Instructions' })).toBeInTheDocument())
-  await userEvent.click(screen.getByRole('tab', { name: 'Instructions' }))
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Consignes' })).toBeInTheDocument())
+  await userEvent.click(screen.getByRole('tab', { name: 'Consignes' }))
 }
 
 describe('AgentSettings — instruction kinds', () => {

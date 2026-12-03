@@ -10,6 +10,7 @@ import { agentFetch } from './agentFetch'
 import { StyleProposals } from './StyleProposals'
 import { AgentRendezvousCards } from './AgentRendezvousCards'
 import { ActivityJournal } from './ActivityJournal'
+import { WorkTab } from './WorkTab'
 import { MemorySettings, type MemoryNotice } from './MemorySettings'
 import { useMercure } from '../../hooks/useMercure'
 import { useUserPreferences } from '../../hooks/useUserPreferences'
@@ -61,8 +62,6 @@ interface Proaction {
   startAt: string | null
   completedAt: string | null
 }
-
-const TAB_PARAMS: Record<string, number> = { instructions: 1, skills: 2, journal: 5 }
 
 const PROACTION_TOPICS = ['/api/proactions/{id}']
 const PROACTION_REFETCH_DELAYS_MS = [1500, 5000]
@@ -145,6 +144,18 @@ function formatDateTime(iso: string | null): string {
   })
 }
 
+const TABS = [
+  { key: 'personnalite', label: 'Personnalité' },
+  { key: 'travaux', label: 'Travaux' },
+  { key: 'journal', label: 'Journal' },
+  { key: 'competences', label: 'Compétences' },
+  { key: 'consignes', label: 'Consignes' },
+  { key: 'proactions', label: 'Proactions' },
+  { key: 'memoire', label: 'Mémoire' },
+] as const
+
+type TabKey = (typeof TABS)[number]['key']
+
 export const AgentSettings = () => {
   const notify = useNotify()
   const [loading, setLoading] = useState(true)
@@ -171,7 +182,8 @@ export const AgentSettings = () => {
   const [editDialog, setEditDialog] = useState<SkillForm | null>(null)
   const [savingSkill, setSavingSkill] = useState(false)
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState(TAB_PARAMS[searchParams.get('tab') ?? ''] ?? 0)
+  const requestedTab = searchParams.get('tab')
+  const [tab, setTab] = useState<TabKey>(TABS.some((t) => t.key === requestedTab) ? (requestedTab as TabKey) : 'personnalite')
 
   const loadProactions = useCallback(async () => {
     try {
@@ -490,20 +502,17 @@ export const AgentSettings = () => {
   }
 
   return (
-    <Box maxWidth={tab === 4 ? 1400 : 900} mx="auto" mt={2}>
+    <Box maxWidth={tab === 'memoire' ? 1400 : 900} mx="auto" mt={2}>
       <AgentRendezvousCards preferences={preferences} updatePreference={updatePreference} />
       <Card>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-          <Tab label="Personnalité" />
-          <Tab label="Instructions" />
-          <Tab label="Compétences" />
-          <Tab label="Proactions" />
-          <Tab label="Mémoire" />
-          <Tab label="Journal" />
+          {TABS.map((t) => (
+            <Tab key={t.key} value={t.key} label={t.label} />
+          ))}
         </Tabs>
 
         {/* Personality tab */}
-        {tab === 0 && (
+        {tab === 'personnalite' && (
           <CardContent>
             <Stack spacing={2}>
               <Stack direction="row" spacing={2}>
@@ -545,8 +554,8 @@ export const AgentSettings = () => {
           </CardContent>
         )}
 
-        {/* Instructions tab */}
-        {tab === 1 && (
+        {/* Consignes tab (the Instructions) */}
+        {tab === 'consignes' && (
           <CardContent>
             <Typography variant="body2" color="text.secondary" mb={2}>
               Directives de planification (quand Maggie agit d&apos;elle-même) et préférences de
@@ -652,7 +661,7 @@ export const AgentSettings = () => {
         )}
 
         {/* Skills tab */}
-        {tab === 2 && (
+        {tab === 'competences' && (
           <CardContent>
             <Typography variant="body2" color="text.secondary" mb={2}>
               Procédures qui enseignent à Maggie comment réaliser des tâches spécifiques.
@@ -804,7 +813,7 @@ export const AgentSettings = () => {
         )}
 
         {/* Proactions tab */}
-        {tab === 3 && (
+        {tab === 'proactions' && (
           <CardContent>
             {proactions.length === 0 ? (
               <Typography variant="body2" color="text.secondary">
@@ -852,14 +861,20 @@ export const AgentSettings = () => {
         )}
 
         {/* Memory tab */}
-        {tab === 4 && (
+        {tab === 'memoire' && (
           <CardContent>
             <MemorySettings notify={notify} subscribe={subscribeMemory} />
           </CardContent>
         )}
 
+        {tab === 'travaux' && (
+          <CardContent>
+            <WorkTab />
+          </CardContent>
+        )}
+
         {/* Journal tab (MAG-688) */}
-        {tab === 5 && (
+        {tab === 'journal' && (
           <CardContent>
             <ActivityJournal focusTurn={searchParams.get('turn') ?? undefined} />
           </CardContent>
