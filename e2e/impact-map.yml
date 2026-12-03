@@ -461,6 +461,7 @@ web:
       - 'agent/app/domain/work/**'
       - 'agent/app/api/work_routes.py'
       - 'agent/fixtures/fake-llm/07w-work-meals-run.yaml'
+      - 'agent/fixtures/fake-llm/07v-work-mutuelle-resume.yaml'
       - 'agent/fixtures/fake-llm/07x-work-meals-open.yaml'
       - 'agent/fixtures/fake-llm/07y-work-mutuelle-run.yaml'
       - 'agent/fixtures/fake-llm/07z-work-mutuelle-open.yaml'
