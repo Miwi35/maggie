@@ -166,4 +166,27 @@ class GoogleEventMapperTest extends TestCase
         self::assertNull($event->getStartAt());
         self::assertSame('2037-01-01', $event->getStartDate()?->format('Y-m-d'));
     }
+
+    /** MAG-1098: a patch merges `start`, so the other form's fields must be cleared or Google answers « Invalid start time ». */
+    public function testAPatchTurningADayIntoATimeClearsTheDay(): void
+    {
+        $patch = (new GoogleEventMapper())->toGooglePatch($this->maggieEvent(EventStatus::Confirmed), ['startAt', 'endAt', 'allDay']);
+
+        self::assertNotNull($patch->getStart()->getDateTime());
+        self::assertSame(\Google\Model::NULL_VALUE, $patch->getStart()->getDate());
+        self::assertSame(\Google\Model::NULL_VALUE, $patch->getEnd()->getDate());
+    }
+
+    public function testAPatchTurningATimeIntoADayClearsTheTime(): void
+    {
+        $event = (new Event())->setSummary('Anniversaire')
+            ->scheduleAllDay(new \DateTimeImmutable('2037-01-01'), new \DateTimeImmutable('2037-01-02'));
+
+        $patch = (new GoogleEventMapper())->toGooglePatch($event, ['allDay', 'startDate', 'endDate']);
+
+        self::assertSame('2037-01-01', $patch->getStart()->getDate());
+        self::assertSame(\Google\Model::NULL_VALUE, $patch->getStart()->getDateTime());
+        self::assertSame(\Google\Model::NULL_VALUE, $patch->getStart()->getTimeZone());
+        self::assertSame(\Google\Model::NULL_VALUE, $patch->getEnd()->getDateTime());
+    }
 }

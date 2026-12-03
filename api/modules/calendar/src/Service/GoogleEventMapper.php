@@ -2,6 +2,7 @@
 
 namespace Maggie\Calendar\Service;
 
+use Google\Model as GoogleModel;
 use Google\Service\Calendar\Event as GoogleEvent;
 use Google\Service\Calendar\EventDateTime;
 use Google\Service\Calendar\EventReminder;
@@ -128,6 +129,15 @@ class GoogleEventMapper
         if (array_intersect_key($fields, array_flip(['startAt', 'endAt', 'allDay', 'startDate', 'endDate']))) {
             // Date fields are interdependent, always send both start+end together
             [$start, $end] = $this->scheduleToGoogle($event);
+            // A patch merges `start`/`end`: clear the other form's fields (MAG-1098)
+            foreach ([$start, $end] as $edge) {
+                if (null === $event->getStartDate()) {
+                    $edge->setDate(GoogleModel::NULL_VALUE);
+                } else {
+                    $edge->setDateTime(GoogleModel::NULL_VALUE);
+                    $edge->setTimeZone(GoogleModel::NULL_VALUE);
+                }
+            }
             $googleEvent->setStart($start);
             $googleEvent->setEnd($end);
         }
