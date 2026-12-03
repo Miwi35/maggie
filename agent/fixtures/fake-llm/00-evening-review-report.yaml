@@ -1,0 +1,9 @@
+# The evening message (MAG-1092): written by the model from the facts of the review.
+name: evening-review-report
+description: The message the review sends the owner in the evening, once it changed something.
+
+match:
+  system_contains: "tu écris le message du soir de maggie"
+
+turns:
+  - text: "Bonsoir monsieur. J'ai relu la journée : le digest sera plus court demain, trois phrases au plus."

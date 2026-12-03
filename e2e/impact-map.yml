@@ -577,6 +577,12 @@ web:
     paths:
       - 'agent/app/api/rule_routes.py'
       - 'agent/app/db/rule_version_*.py'
+  e2e/web/tests/agent-evening-review.spec.ts:
+    areas: [chat, settings]
+    paths:
+      - 'agent/fixtures/fake-llm/00-evening-review-*.yaml'
+      - 'agent/fixtures/fake-llm/95-evening-review-digest.yaml'
+      - 'agent/app/review/'
   e2e/web/tests/agent-bank-statement.spec.ts:
     areas: [chat, finance]
     paths:

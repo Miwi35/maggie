@@ -1,0 +1,12 @@
+# The evening review's judge (MAG-1092): the owner found the morning digest too long, a personal miss on the shipped
+# skill `digest`. Sorts before `00-evening-review.yaml`: the first scenario that matches wins.
+name: evening-review-digest-miss
+description: The judge files the turn « le digest était trop long » as a personal miss of the skill digest, with a preference as its correction.
+
+match:
+  system_contains: "tu es le juge de la revue du soir"
+  user_contains:
+    - "digest de ce matin était trop long"
+
+turns:
+  - text: '{"type": "répondre sur le digest", "new_type_description": "Parler du digest du matin avec le propriétaire", "verdict": "miss", "rule": {"kind": "skill", "key": "digest"}, "motif": "digest trop long", "scope": "personal", "proposal": {"new_text": "Digest en trois phrases au plus.", "note": "Raté corrigé : digest trop long."}}'
