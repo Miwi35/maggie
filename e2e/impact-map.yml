@@ -452,9 +452,12 @@ web:
     paths:
       - 'agent/fixtures/fake-llm/07s-steer-sport-evening.yaml'
   e2e/web/tests/chat-work.spec.ts:
-    areas: [chat, realtime]
+    areas: [chat, realtime, interruptions]
     paths:
       - 'agent/app/background/work_runner.py'
+      - 'agent/app/policy/hold.py'
+      - 'agent/fixtures/fake-llm/07t-work-tidy-run.yaml'
+      - 'agent/fixtures/fake-llm/07u-work-tidy-open.yaml'
       - 'agent/app/domain/work/**'
       - 'agent/app/api/work_routes.py'
       - 'agent/fixtures/fake-llm/07w-work-meals-run.yaml'
