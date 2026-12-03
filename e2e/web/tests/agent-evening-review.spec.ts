@@ -9,7 +9,7 @@ import { ROUTES } from '../pages/routes.js'
  * Given the owner told Maggie « Le digest de ce matin était trop long » (`95-evening-review-digest.yaml`, no tool),
  * When the evening review runs (`POST /e2e/review/{user}`; the fake judge, `00-evening-review-digest-miss.yaml`, files a
  * personal miss of the shipped skill `digest`), Then the chat shows Maggie's evening message, and Réglages › Maggie ›
- * Instructions lists « Digest en trois phrases au plus. » with the chip « Compétence · digest »; its page shows
+ * Consignes lists « Digest en trois phrases au plus. » with the chip « Compétence · digest »; its page shows
  * « Version 1 · active », the note « Raté corrigé : … » and the turn it came from.
  *
  * An account of its own, empty: the review reads the turns of that account only.
@@ -36,7 +36,7 @@ test('a miss on the digest becomes a preference of the owner, told in the evenin
 
   const shell = new AdminShell(page)
   await shell.goto(ROUTES.agentSettings)
-  await page.getByRole('tab', { name: 'Instructions' }).click()
+  await page.getByRole('tab', { name: 'Consignes' }).click()
   const row = page.getByRole('row').filter({ hasText: PREFERENCE })
   await expect(row.getByText('Compétence · digest')).toBeVisible()
 
