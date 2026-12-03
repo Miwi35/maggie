@@ -96,6 +96,7 @@ fun ChatSheet(
     onOpenTask: (String) -> Unit = {},
     onOpenDigest: (String) -> Unit = {},
     onOpenBilan: () -> Unit = {},
+    onOpenWork: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberChatListState(viewModel)
@@ -130,6 +131,7 @@ fun ChatSheet(
                     onOpenTask = onOpenTask,
                     onOpenDigest = onOpenDigest,
                     onOpenBilan = onOpenBilan,
+                onOpenWork = onOpenWork,
                 )
 
                 ChatSnackbarHost(viewModel)
@@ -206,6 +208,7 @@ fun ChatSheet(
                             onOpenTask = onOpenTask,
                             onOpenDigest = onOpenDigest,
                             onOpenBilan = onOpenBilan,
+                            onOpenWork = onOpenWork,
                         )
 
                         ChatSnackbarHost(viewModel)
@@ -243,6 +246,7 @@ fun ChatPanel(
     onOpenTask: (String) -> Unit = {},
     onOpenDigest: (String) -> Unit = {},
     onOpenBilan: () -> Unit = {},
+    onOpenWork: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -277,6 +281,7 @@ fun ChatPanel(
                 onOpenTask = onOpenTask,
                 onOpenDigest = onOpenDigest,
                 onOpenBilan = onOpenBilan,
+                onOpenWork = onOpenWork,
             )
 
             ChatSnackbarHost(viewModel)
@@ -304,6 +309,7 @@ private fun ChatTabbedBody(
     onOpenTask: (String) -> Unit = {},
     onOpenDigest: (String) -> Unit = {},
     onOpenBilan: () -> Unit = {},
+    onOpenWork: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var tab by rememberSaveable { mutableStateOf(ChatTab.CHAT) }
@@ -312,7 +318,7 @@ private fun ChatTabbedBody(
         ChatTabs(selected = tab, onSelect = { tab = it }, awaitingCount = uiState.awaitingApprovalCount)
         Box(modifier = Modifier.weight(1f)) {
             when (tab) {
-                ChatTab.CHAT -> ChatHistory(viewModel = viewModel, listState = listState, modifier = Modifier.fillMaxSize(), onOpenTask = onOpenTask, onOpenDigest = onOpenDigest, onOpenBilan = onOpenBilan)
+                ChatTab.CHAT -> ChatHistory(viewModel = viewModel, listState = listState, modifier = Modifier.fillMaxSize(), onOpenTask = onOpenTask, onOpenDigest = onOpenDigest, onOpenBilan = onOpenBilan, onOpenWork = onOpenWork)
                 ChatTab.MIND -> MindContent(
                     agentState = uiState.agentState,
                     toolCalls = uiState.toolCalls,
@@ -334,6 +340,7 @@ private fun ChatHistory(
     onOpenTask: (String) -> Unit = {},
     onOpenDigest: (String) -> Unit = {},
     onOpenBilan: () -> Unit = {},
+    onOpenWork: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -362,6 +369,8 @@ private fun ChatHistory(
         onOpenTask = onOpenTask,
         onOpenDigest = onOpenDigest,
         onOpenBilan = onOpenBilan,
+        onOpenWork = onOpenWork,
+        onStopWork = viewModel::stopWork,
     )
 
     // Keyed on the answer: a new thumb down opens an empty field.

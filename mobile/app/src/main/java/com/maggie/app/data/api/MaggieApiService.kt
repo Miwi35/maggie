@@ -54,6 +54,7 @@ import com.maggie.app.data.model.PendingApproval
 import com.maggie.app.data.model.Proaction
 import com.maggie.app.data.model.Trip
 import com.maggie.app.data.model.Weather
+import com.maggie.app.data.model.Work
 import com.maggie.app.data.model.Aisle
 import com.maggie.app.data.model.AisleFilter
 import com.maggie.app.data.model.Product
@@ -3850,6 +3851,23 @@ class MaggieApiService(
             accept(ContentType.Application.Json)
             setBody(ChatReadRequest(messageId))
         }.orRefusal().body()
+    }
+
+    // Works — Maggie's background runs (MAG-1081); [status] is `active` or `finished`.
+    suspend fun getWorks(status: String): List<Work> {
+        return client.get("$baseUrl/agent/work") {
+            accept(ContentType.Application.Json)
+            url.parameters.append("status", status)
+        }.orRefusal().body()
+    }
+
+    /** Stops a work; `null` when it was already over (409): there is nothing left to stop. */
+    suspend fun stopWork(id: String): Work? {
+        val response = client.post("$baseUrl/agent/work/$id/stop") {
+            accept(ContentType.Application.Json)
+        }
+        if (response.status.value == 409) return null
+        return response.orRefusal().body()
     }
 
     // Approvals — agent endpoints

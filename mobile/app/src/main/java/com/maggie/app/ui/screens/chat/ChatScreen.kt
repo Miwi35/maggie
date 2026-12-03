@@ -49,6 +49,7 @@ fun ChatScreen(
     onOpenTask: (String) -> Unit = {},
     onOpenDigest: (String) -> Unit = {},
     onOpenBilan: () -> Unit = {},
+    onOpenWork: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var input by remember { mutableStateOf("") }
@@ -130,6 +131,8 @@ fun ChatScreen(
                     onOpenTask = onOpenTask,
                     onOpenDigest = onOpenDigest,
                     onOpenBilan = onOpenBilan,
+                    onOpenWork = onOpenWork,
+                    onStopWork = viewModel::stopWork,
                 )
                 ChatTab.MIND -> MindContent(
                     agentState = uiState.agentState,

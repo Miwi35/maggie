@@ -85,6 +85,23 @@ class DtoContractTest {
     // Platform side only): this is the literal shape agent/app/db/models.py `audio_attachment`
     // writes in the history and on Mercure (MAG-685), so it proves the DTO's names, not the agent's.
     // The blocks are the shape agent/app/db/models.py writes for a message (MAG-717).
+    // The shape agent/app/db/work_model.py `to_dict` writes, on `/agent/work` and on Mercure (MAG-1081).
+    @Test
+    fun `a work of the agent deserialises`() {
+        val body = """{"id":"w1","title":"Remboursement de la mutuelle","request":"Surveille","status":"waiting","now":null,
+            "steps":[{"label":"Demande envoyée","done":true},{"label":"Virement reçu","done":false}],"doneWhen":null,
+            "waitingFor":"Le virement sur le compte courant","nextCheck":"2026-12-04T09:00:00+01:00","report":null,"question":null,
+            "messageId":"m1","answerMessageId":"m2","contextId":null,"proactionId":null,
+            "createdAt":"2026-12-03T10:00:00+00:00","updatedAt":"2026-12-03T10:00:00+00:00","finishedAt":null}"""
+        val work = Json { ignoreUnknownKeys = true }.decodeFromString<Work>(body)
+
+        assertEquals("waiting", work.status)
+        assertEquals("m2", work.answerMessageId)
+        assertEquals("Le virement sur le compte courant", work.waitingFor)
+        assertEquals(2, work.steps.size)
+        assertTrue(work.steps[0].done)
+    }
+
     // The shape agent/app/db/models.py writes for a message that joined a turn (MAG-1085).
     @Test
     fun `an agent message carries joinedTurnId`() {

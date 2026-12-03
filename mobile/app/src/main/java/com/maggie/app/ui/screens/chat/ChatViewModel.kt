@@ -15,9 +15,11 @@ import com.maggie.app.data.model.ChatMessage
 import com.maggie.app.data.model.ChatUnread
 import com.maggie.app.data.model.MessageFeedback
 import com.maggie.app.data.model.PendingApproval
+import com.maggie.app.data.model.Work
 import com.maggie.app.data.model.QuestionBlock
 import com.maggie.app.data.model.Task
 import com.maggie.app.data.repository.ApprovalRepository
+import com.maggie.app.data.repository.WorkRepository
 import com.maggie.app.data.repository.ChatRepository
 import com.maggie.app.data.repository.ChatUnreadRepository
 import com.maggie.app.data.repository.TaskRepository
@@ -83,6 +85,8 @@ data class ChatUiState(
     val replyToSpeak: ChatMessage? = null,
     /** Actions Maggie holds until the user answers, oldest first (MAG-4). */
     val pendingApprovals: List<ApprovalItem> = emptyList(),
+    /** The works Maggie runs in the background, which the thread shows as an activity line each (MAG-1094). */
+    val works: List<Work> = emptyList(),
     /** What Maggie is doing, for the Mind tab (MAG-403). */
     val agentState: AgentState = AgentState.IDLE,
     /** The tool calls of the open session, oldest first: the turn in progress and the last ones before it. */
@@ -137,11 +141,13 @@ class ChatViewModel(
     // Whether the phone is projecting to Android Auto right now (MAG-684): read when a message is sent.
     private val inCar: () -> Boolean = { false },
     private val tasks: TaskRepository? = null,
+    private val workRepository: WorkRepository? = null,
     // Maggie's messages leave the tray of this phone once the conversation is shown (MAG-927).
     private val clearMessagesTray: () -> Unit = {},
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatUiState())
     private val askedApprovals = mutableSetOf<String>()
+    private val settledWorkIds = mutableSetOf<String>()
     val uiState: StateFlow<ChatUiState> = _uiState
 
     private val _contextUpdates = MutableSharedFlow<AgUiEvent.ContextUpdate>(extraBufferCapacity = 16)
@@ -1096,7 +1102,12 @@ class ChatViewModel(
                     thumbnail = state.thumbnails[msg.id],
                 ),
             )
+            state.works.filter { it.answerMessageId == msg.id }.forEach { items.add(ChatListItem.WorkLine(it)) }
         }
+        // A work whose answer is not in the thread (older, or not stored yet) closes it.
+        val shownIds = messages.map { it.id }.toSet()
+        state.works.filter { it.answerMessageId == null || it.answerMessageId !in shownIds }
+            .forEach { items.add(ChatListItem.WorkLine(it)) }
 
         // Streaming message (shows partial text while assistant is responding)
         if (state.streamingText.isNotEmpty()) {
@@ -1273,7 +1284,7 @@ class ChatViewModel(
             authRepository.isAuthenticated.distinctUntilChanged().collect { signedIn ->
                 feeds.forEach { it.cancel() }
                 feeds = if (signedIn) {
-                    listOf(subscribeToChatUpdates(), subscribeToApprovals(), loadPendingApprovals())
+                    listOf(subscribeToChatUpdates(), subscribeToApprovals(), loadPendingApprovals(), subscribeToWorks(), loadWorks())
                 } else {
                     emptyList()
                 }
@@ -1294,6 +1305,56 @@ class ChatViewModel(
                     )
                 }
             }
+        }
+    }
+
+    private fun loadWorks(): Job {
+        return viewModelScope.launch {
+            workRepository?.getActive()?.onSuccess { loaded ->
+                // A work the stream already told about is fresher than this snapshot.
+                val known = _uiState.value.works.map { it.id }.toSet()
+                val fresh = loaded.filter { it.id !in known && it.id !in settledWorkIds && it.isActive }
+                if (fresh.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(works = _uiState.value.works + fresh)
+                    rebuildDisplayItems()
+                }
+            }
+        }
+    }
+
+    private fun subscribeToWorks(): Job {
+        return viewModelScope.launch {
+            workRepository?.observe()
+                ?.catch { /* SSE connection errors — silently retry on next app resume */ }
+                ?.collect { work -> applyWork(work) }
+        }
+    }
+
+    /** A work in progress shows its line; once it is over (done, stopped, failed) the line leaves. */
+    private fun applyWork(work: Work) {
+        // A snapshot read before this event must not bring the line back.
+        if (!work.isActive) settledWorkIds += work.id else settledWorkIds -= work.id
+        val others = _uiState.value.works.filterNot { it.id == work.id }
+        val updated = when {
+            !work.isActive -> others
+            _uiState.value.works.any { it.id == work.id } ->
+                _uiState.value.works.map { if (it.id == work.id) work else it }
+            else -> others + work
+        }
+        _uiState.value = _uiState.value.copy(works = updated)
+        rebuildDisplayItems()
+    }
+
+    /** « Arrêter » on an activity line: a 409 means the work was over already, the line leaves all the same. */
+    fun stopWork(id: String) {
+        val repo = workRepository ?: return
+        viewModelScope.launch {
+            repo.stop(id)
+                .onSuccess { stopped ->
+                    if (stopped != null) applyWork(stopped)
+                    else applyWork(Work(id = id, status = Work.STATUS_STOPPED))
+                }
+                .onFailure { e -> Log.w(TAG, "Work $id not stopped: ${e.message}") }
         }
     }
 

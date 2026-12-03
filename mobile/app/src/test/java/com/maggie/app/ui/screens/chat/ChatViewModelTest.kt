@@ -14,6 +14,9 @@ import com.maggie.app.data.model.ChatUnread
 import com.maggie.app.data.model.MessageFeedback
 import com.maggie.app.data.model.PendingApproval
 import com.maggie.app.data.model.QuestionBlock
+import com.maggie.app.data.model.Work
+import com.maggie.app.data.model.WorkStep
+import com.maggie.app.data.repository.WorkRepository
 import com.maggie.app.data.repository.ApprovalRepository
 import com.maggie.app.data.repository.ChatRepository
 import com.maggie.app.data.repository.ChatUnreadRepository
@@ -65,6 +68,7 @@ class ChatViewModelTest {
     private lateinit var unreadRepository: ChatUnreadRepository
     private lateinit var authRepository: AuthRepository
     private lateinit var approvalRepository: ApprovalRepository
+    private lateinit var workRepository: WorkRepository
     private lateinit var viewModel: ChatViewModel
     private val center = InterruptionCenter()
 
@@ -84,6 +88,9 @@ class ChatViewModelTest {
         unreadRepository = mockk()
         authRepository = mockk()
         approvalRepository = mockk()
+        workRepository = mockk()
+        coEvery { workRepository.getActive() } returns Result.success(emptyList())
+        every { workRepository.observe() } returns emptyFlow()
         coEvery { approvalRepository.getPending() } returns Result.success(emptyList())
         every { approvalRepository.observe() } returns emptyFlow()
         every { authRepository.isAuthenticated } returns flowOf(true)
@@ -97,7 +104,7 @@ class ChatViewModelTest {
     }
 
     private fun createViewModel(inCar: () -> Boolean = { false }, clearMessagesTray: () -> Unit = {}): ChatViewModel {
-        return ChatViewModel(repository, mercureService, unreadRepository, authRepository, approvalRepository, center, inCar, clearMessagesTray = clearMessagesTray)
+        return ChatViewModel(repository, mercureService, unreadRepository, authRepository, approvalRepository, center, inCar, workRepository = workRepository, clearMessagesTray = clearMessagesTray)
     }
 
     @After
@@ -3318,5 +3325,143 @@ class ChatViewModelTest {
         viewModel = ChatViewModel(repository, mercureService, unreadRepository, authRepository, approvalRepository, center, tasks = tasks)
 
         assertEquals("Ranger le garage", viewModel.loadTask("t-1")?.title)
+    }
+
+    // --- MAG-1094: the activity line of a work in progress ---
+
+    private fun work(
+        id: String = "w-1",
+        status: String = Work.STATUS_RUNNING,
+        answerMessageId: String? = "msg-1",
+    ) = Work(
+        id = id,
+        title = "Remboursement de la mutuelle",
+        status = status,
+        now = "J'attends le virement de la mutuelle",
+        steps = listOf(WorkStep("Demande envoyée", true), WorkStep("Virement reçu", false)),
+        answerMessageId = answerMessageId,
+    )
+
+    @Test
+    fun `a running work published on Mercure shows its line under the answer`() = runTest {
+        val stream = MutableSharedFlow<Work>(extraBufferCapacity = 4)
+        every { workRepository.observe() } returns stream
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        stream.emit(work(answerMessageId = "msg-1"))
+        advanceUntilIdle()
+
+        val items = viewModel.uiState.value.displayItems
+        val at = items.indexOfFirst { it is ChatListItem.WorkLine }
+        assertTrue(at > 0)
+        assertEquals("msg-1", (items[at - 1] as ChatListItem.MessageItem).message.id)
+        assertEquals("1 étape sur 2", (items[at] as ChatListItem.WorkLine).work.stepsLine())
+    }
+
+    @Test
+    fun `a work whose answer is not in the thread closes it`() = runTest {
+        coEvery { workRepository.getActive() } returns Result.success(listOf(work(answerMessageId = "missing")))
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.displayItems.last() is ChatListItem.WorkLine)
+    }
+
+    @Test
+    fun `a finished work removes its line`() = runTest {
+        val stream = MutableSharedFlow<Work>(extraBufferCapacity = 4)
+        every { workRepository.observe() } returns stream
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        stream.emit(work())
+        advanceUntilIdle()
+
+        stream.emit(work(status = Work.STATUS_DONE))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.displayItems.none { it is ChatListItem.WorkLine })
+
+        stream.emit(work(id = "w-2"))
+        advanceUntilIdle()
+        stream.emit(work(id = "w-2", status = Work.STATUS_STOPPED))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.works.isEmpty())
+    }
+
+    @Test
+    fun `stopWork calls the agent and the line leaves`() = runTest {
+        coEvery { workRepository.getActive() } returns Result.success(listOf(work()))
+        coEvery { workRepository.stop("w-1") } returns Result.success(work(status = Work.STATUS_STOPPED))
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.stopWork("w-1")
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { workRepository.stop("w-1") }
+        assertTrue(viewModel.uiState.value.displayItems.none { it is ChatListItem.WorkLine })
+    }
+
+    @Test
+    fun `a 409 on stop removes the line`() = runTest {
+        coEvery { workRepository.getActive() } returns Result.success(listOf(work()))
+        coEvery { workRepository.stop("w-1") } returns Result.success(null)
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.stopWork("w-1")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.works.isEmpty())
+    }
+
+    @Test
+    fun `a snapshot read before a finished event does not bring the line back`() = runTest {
+        val stream = MutableSharedFlow<Work>(extraBufferCapacity = 4)
+        val snapshot = CompletableDeferred<Result<List<Work>>>()
+        every { workRepository.observe() } returns stream
+        coEvery { workRepository.getActive() } coAnswers { snapshot.await() }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        stream.emit(work(status = Work.STATUS_DONE))
+        advanceUntilIdle()
+        snapshot.complete(Result.success(listOf(work())))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.works.isEmpty())
+    }
+
+    @Test
+    fun `the work stopped line shows as a decision line without actionId`() = runTest {
+        val topic = chatTopic()
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        topic.tryEmit(
+            MercureEvent(
+                data = """{"id":"d-7","role":"decision","content":"Travail arrêté : ce qui était fait reste fait","createdAt":"2026-12-03T11:00:00Z","decision":{"answer":"work_stopped"}}""",
+            ),
+        )
+        advanceUntilIdle()
+
+        val line = viewModel.uiState.value.messages.single { it.id == "d-7" }
+        assertTrue(line.isDecision)
+        assertEquals("Travail arrêté : ce qui était fait reste fait", line.content)
+        assertTrue(viewModel.uiState.value.displayItems.any { it is ChatListItem.MessageItem && it.message.id == "d-7" })
+    }
+
+    @Test
+    fun `a card of a stopped work published denied leaves the thread`() = runTest {
+        val stream = MutableSharedFlow<PendingApproval>(extraBufferCapacity = 4)
+        every { approvalRepository.observe() } returns stream
+        coEvery { approvalRepository.getPending() } returns Result.success(listOf(approval("ap-1")))
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        stream.emit(approval("ap-1", status = PendingApproval.STATUS_DENIED))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pendingApprovals.isEmpty())
     }
 }

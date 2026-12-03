@@ -1021,6 +1021,15 @@ mobile:
     areas: [chat, realtime]
     paths:
       - 'agent/fixtures/fake-llm/07s-steer-sport-evening.yaml'
+  e2e/mobile/flows/39-chat-work.yaml:
+    areas: [chat, realtime]
+    paths:
+      - 'agent/fixtures/fake-llm/07t-work-tidy-run.yaml'
+      - 'agent/fixtures/fake-llm/07u-work-tidy-open.yaml'
+      - 'agent/fixtures/fake-llm/07y-work-mutuelle-run.yaml'
+      - 'agent/fixtures/fake-llm/07z-work-mutuelle-open.yaml'
+      - 'mobile/app/src/main/java/com/maggie/app/ui/screens/work/**'
+      - 'mobile/app/src/main/java/com/maggie/app/ui/components/WorkActivityLine.kt'
   e2e/mobile/flows/finance-treasury.yaml:
     areas: [finance]
     paths: [e2e/mobile/scripts/treasury-api.js]
