@@ -75,6 +75,8 @@ fun ChatMessageList(
     onOpenTask: (String) -> Unit = {},
     onOpenDigest: (String) -> Unit = {},
     onOpenBilan: () -> Unit = {},
+    onOpenWork: () -> Unit = {},
+    onStopWork: (String) -> Unit = {},
 ) {
     val lazy = listState.lazy
     val scope = rememberCoroutineScope()
@@ -141,6 +143,7 @@ fun ChatMessageList(
                         is ChatListItem.StreamingMessage -> "streaming_message"
                         is ChatListItem.LoadingIndicator -> "loading_indicator"
                         is ChatListItem.Failure -> "failure"
+                        is ChatListItem.WorkLine -> "work_${item.work.id}"
                     }
                 },
             ) { _, item ->
@@ -242,6 +245,11 @@ fun ChatMessageList(
                         )
                     }
                     is ChatListItem.Failure -> ChatFailureNotice(item.text, onRetry)
+                    is ChatListItem.WorkLine -> WorkActivityLine(
+                        work = item.work,
+                        onOpen = onOpenWork,
+                        onStop = { onStopWork(item.work.id) },
+                    )
                 }
             }
 

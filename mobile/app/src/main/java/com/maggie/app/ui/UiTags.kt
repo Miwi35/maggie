@@ -237,6 +237,14 @@ object UiTags {
     /** The line that keeps the user's answer to a request of Maggie's in the thread (MAG-336). */
     const val CHAT_DECISION = "chat_decision"
 
+    /** The activity line of a work in progress, and its « Arrêter » (MAG-1094). */
+    const val WORK_LINE = "work_line"
+    const val WORK_LINE_STOP = "work_line_stop"
+
+    /** A card of Maggie › Travaux and its « Arrêter » (MAG-1094). */
+    const val WORK_CARD = "work_card"
+    const val WORK_STOP = "work_stop"
+
     /** « Réessayer », under a question that got no answer (MAG-363). */
     const val CHAT_RETRY = "chat_retry"
 
