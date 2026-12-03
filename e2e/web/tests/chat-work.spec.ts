@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/index.js'
+import { test, expect, e2eNow } from '../fixtures/index.js'
 import { ChatPanel } from '../pages/ChatPanel.js'
 import { HomePage } from '../pages/HomePage.js'
 
@@ -96,6 +96,7 @@ const MUTUELLE_TITLE = 'Remboursement de la mutuelle'
 const MUTUELLE_REPORT = /Le remboursement de la mutuelle est arrivé/
 
 test('a waiting work comes back from its proaction, and its report lands in the thread (MAG-1083)', async ({ page, api }) => {
+  test.setTimeout(240_000)
   // Given the work « Remboursement de la mutuelle » is waiting, with the proaction that brings it back…
   await new HomePage(page).open()
   const chat = new ChatPanel(page)
@@ -110,12 +111,15 @@ test('a waiting work comes back from its proaction, and its report lands in the 
     })
     .not.toBeNull()
 
-  // When the journey runs that proaction…
-  const executed = await api.post(`/agent/proactions/${proactionId}/execute`)
-  expect(executed.ok()).toBe(true)
+  // When it falls due (moved to a minute ago, the way the agenda would: the manual trigger needs the owner's role)…
+  const moved = await api.patch(`/api/events/${proactionId}`, {
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    data: { startAt: new Date(e2eNow().getTime() - 60_000).toISOString() },
+  })
+  expect(moved.ok(), `PATCH /api/events/${proactionId} answered ${moved.status()}: ${await moved.text()}`).toBe(true)
 
   // Then the report arrives in the thread without a reload, and the work is done.
-  await expect(chat.message(MUTUELLE_REPORT)).toBeVisible({ timeout: 30_000 })
+  await expect(chat.message(MUTUELLE_REPORT)).toBeVisible({ timeout: 150_000 })
   await expect
     .poll(async () => {
       const finished = (await (await api.get('/agent/work?status=finished')).json()) as Work[]
