@@ -22,6 +22,7 @@ class WorkViewModel(
     private val workRepository: WorkRepository,
 ) : ViewModel() {
 
+    private val live = mutableMapOf<String, Work>()
     private val _uiState = MutableStateFlow(WorkUiState())
     val uiState: StateFlow<WorkUiState> = _uiState
 
@@ -39,7 +40,8 @@ class WorkViewModel(
         try {
             val active = workRepository.getActive().getOrThrow()
             val finished = workRepository.getFinished().getOrThrow()
-            _uiState.value = WorkUiState(active = active, finished = finished)
+            // What the stream said while the snapshot was in flight is fresher than the snapshot.
+            _uiState.value = live.values.fold(WorkUiState(active = active, finished = finished), ::fold)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -55,12 +57,16 @@ class WorkViewModel(
         }
     }
 
-    /** A work in progress is a card; one that ended moves to the top of the finished ones. */
     private fun apply(work: Work) {
-        val state = _uiState.value
+        live[work.id] = work
+        _uiState.value = fold(_uiState.value, work)
+    }
+
+    /** A work in progress is a card; one that ended moves to the top of the finished ones. */
+    private fun fold(state: WorkUiState, work: Work): WorkUiState {
         val active = state.active.filterNot { it.id == work.id }
         val finished = state.finished.filterNot { it.id == work.id }
-        _uiState.value = if (work.isActive) {
+        return if (work.isActive) {
             val known = state.active.any { it.id == work.id }
             state.copy(
                 active = if (known) state.active.map { if (it.id == work.id) work else it } else active + work,

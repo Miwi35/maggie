@@ -117,6 +117,24 @@ class WorkViewModelTest {
     }
 
     @Test
+    fun `an event received while the snapshot is in flight wins over the snapshot`() = runTest {
+        val stream = MutableSharedFlow<Work>(extraBufferCapacity = 4)
+        val snapshot = kotlinx.coroutines.CompletableDeferred<Result<List<Work>>>()
+        every { repository.observe() } returns stream
+        coEvery { repository.getActive() } coAnswers { snapshot.await() }
+        val viewModel = WorkViewModel(repository)
+        advanceUntilIdle()
+
+        stream.emit(running.copy(status = Work.STATUS_DONE))
+        advanceUntilIdle()
+        snapshot.complete(Result.success(listOf(running)))
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), viewModel.uiState.value.active.map { it.id })
+        assertEquals("w1", viewModel.uiState.value.finished.first().id)
+    }
+
+    @Test
     fun `the finished line says the question waiting`() {
         val now = java.time.Instant.parse("2026-12-03T10:00:00Z")
         assertEquals(

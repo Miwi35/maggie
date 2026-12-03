@@ -147,6 +147,7 @@ class ChatViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatUiState())
     private val askedApprovals = mutableSetOf<String>()
+    private val settledWorkIds = mutableSetOf<String>()
     val uiState: StateFlow<ChatUiState> = _uiState
 
     private val _contextUpdates = MutableSharedFlow<AgUiEvent.ContextUpdate>(extraBufferCapacity = 16)
@@ -1312,7 +1313,7 @@ class ChatViewModel(
             workRepository?.getActive()?.onSuccess { loaded ->
                 // A work the stream already told about is fresher than this snapshot.
                 val known = _uiState.value.works.map { it.id }.toSet()
-                val fresh = loaded.filter { it.id !in known && it.isActive }
+                val fresh = loaded.filter { it.id !in known && it.id !in settledWorkIds && it.isActive }
                 if (fresh.isNotEmpty()) {
                     _uiState.value = _uiState.value.copy(works = _uiState.value.works + fresh)
                     rebuildDisplayItems()
@@ -1331,6 +1332,8 @@ class ChatViewModel(
 
     /** A work in progress shows its line; once it is over (done, stopped, failed) the line leaves. */
     private fun applyWork(work: Work) {
+        // A snapshot read before this event must not bring the line back.
+        if (!work.isActive) settledWorkIds += work.id else settledWorkIds -= work.id
         val others = _uiState.value.works.filterNot { it.id == work.id }
         val updated = when {
             !work.isActive -> others

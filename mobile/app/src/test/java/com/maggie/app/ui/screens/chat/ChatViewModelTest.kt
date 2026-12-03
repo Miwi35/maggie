@@ -3416,6 +3416,23 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a snapshot read before a finished event does not bring the line back`() = runTest {
+        val stream = MutableSharedFlow<Work>(extraBufferCapacity = 4)
+        val snapshot = CompletableDeferred<Result<List<Work>>>()
+        every { workRepository.observe() } returns stream
+        coEvery { workRepository.getActive() } coAnswers { snapshot.await() }
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        stream.emit(work(status = Work.STATUS_DONE))
+        advanceUntilIdle()
+        snapshot.complete(Result.success(listOf(work())))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.works.isEmpty())
+    }
+
+    @Test
     fun `the work stopped line shows as a decision line without actionId`() = runTest {
         val topic = chatTopic()
         viewModel = createViewModel()
