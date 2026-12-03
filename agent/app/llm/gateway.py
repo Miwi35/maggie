@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 import anthropic
 
@@ -23,6 +23,7 @@ from app.llm.web_search import with_web_search
 from app.metrics import turn_usage
 from app.policy.checker import CheckedToolRouter, DelegationCheckedToolRouter
 from app.policy.engine import A2A_SOURCE
+from app.policy.hold import HeldApprovalsRouter
 from app.policy.origin import OriginToolRouter, owner_message_origin
 from app.runtime.system_prompt import SystemPrompt
 from app.runtime.trace import TracingToolRouter
@@ -278,10 +279,11 @@ class LLMGateway:
         # chosen to deliver it, through `proaction_context`, so a run that says nothing opens none.
         return result
 
-    async def work(self, work) -> dict:
+    async def work(self, work, on_held: Callable[[str], Awaitable[None]] | None = None) -> dict:
         """Run a work in progress in the background (MAG-1081): Maggie herself, with the chat's tools and prefix.
 
-        Its writes go through the checker, with the owner's message that opened the work for his words.
+        Its writes go through the checker, with the owner's message that opened the work for his words; the id of
+        every card a call leaves waiting goes to `on_held`, so that a stop can withdraw it (MAG-1095).
         """
         if self.client is None:
             return {
@@ -294,7 +296,8 @@ class LLMGateway:
         tz = await resolve_user_timezone(user_id)
         origin = owner_message_origin(work.message_id) if work.message_id else None
         routed = OriginToolRouter(self.tool_router, origin) if origin else self.tool_router
-        tracer = TracingToolRouter(CheckedToolRouter(routed, self.client, origin=origin))
+        checked = CheckedToolRouter(routed, self.client, origin=origin)
+        tracer = TracingToolRouter(HeldApprovalsRouter(checked, on_held) if on_held else checked)
         tools = with_web_search(await self.tool_router.get_tool_definitions(source="work"), tz)
 
         system_prompt = await self.system_prompt.build(

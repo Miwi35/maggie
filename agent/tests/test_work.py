@@ -10,11 +10,18 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from app.api.approval_routes import _APPROVAL_STATUS
 from app.background.work_runner import work_runner
 from app.container import container
+from app.db.models import Message
+from app.db.pending_action_model import PendingActionStatus
+from app.db.pending_action_repository import pending_action_repo
 from app.db.work_model import WorkStatus
 from app.db.work_repository import work_repo
-from app.domain.work.service import work_service
+from app.domain.approvals.errors import ApprovalNotPending
+from app.domain.approvals.pending import pending_action_service
+from app.domain.approvals.service import ApprovalService
+from app.domain.work.service import WORK_STOPPED_LINE, work_service
 from app.domain.work.tools import current_work, handle_start_work, handle_update_work
 from app.llm.gateway import TASK_PREAMBLE, LLMGateway
 from app.llm.runner import run_tool_loop
@@ -23,6 +30,7 @@ from app.llm.tools import ToolRouter
 from app.llm.turns import turn_runner
 from app.native_tools import build_native_registry
 from app.policy.checker import OwnerWords
+from app.policy.decision import decision_note
 from app.policy.engine import Mode, policy_engine
 from app.policy.origin import OWNER_MESSAGE, OriginToolRouter, owner_message_origin
 from app.providers.fake_llm import DEFAULT_FIXTURES_DIR, FakeAnthropicClient
@@ -340,7 +348,122 @@ async def test_stop_cancels_the_run_and_its_delegation(work_db, thread):
     assert stopped.status is WorkStatus.STOPPED
     assert (await work_repo.get(work.id)).status is WorkStatus.STOPPED
     assert published(work_db)[-1][1]["status"] == "stopped"
-    thread.create.assert_not_awaited()
+    # No report: the only line left in the thread is the stop's (MAG-1095).
+    assert [c.kwargs["role"] for c in thread.create.await_args_list] == ["decision"]
+
+
+# --- stopping a work withdraws its cards and leaves its line (MAG-1095) ---
+
+
+async def run_until_held(work, mcp):
+    """Runs the work until its run left a card waiting — a `delete_*`, held by the policy — and keeps it running."""
+    held = asyncio.Event()
+
+    async def loop(*_a, tool_router, **_k):
+        await tool_router.call_tool("delete_task", {"id": "t-1"}, user_id=USER, source="work", context_id="ctx-1")
+        held.set()
+        await asyncio.sleep(60)
+
+    with (
+        container.override(llm_gateway=gateway()),
+        patch("app.llm.gateway.run_tool_loop", loop),
+        patch("app.llm.gateway.build_history", AsyncMock(return_value=[])),
+        patch("app.llm.gateway.client_for", AsyncMock(side_effect=lambda _u, c: c)),
+        patch("app.llm.tools.mcp_client", mcp),
+    ):
+        work_runner.start(work)
+        await asyncio.wait_for(held.wait(), 1)
+
+
+async def test_stop_withdraws_the_cards_the_work_left_and_no_other(work_db, pending_db, thread):
+    work = await open_work()
+    from_chat = await pending_action_service.create(USER, "delete_event", {"eventId": "e-1"}, source="chat")
+    from_another = await pending_action_service.create(USER, "delete_event", {"eventId": "e-2"}, source="work")
+    other = await open_work()
+    await work_repo.add_approval(other.id, str(from_another.id))
+    mcp = FakeMcp()
+
+    await run_until_held(work, mcp)
+    [held_id] = (await work_repo.get(work.id)).approval_ids
+    pending_db.published.reset_mock()
+    await work_runner.stop(work.id, USER)
+    await work_runner.idle()
+
+    assert (await pending_action_repo.get_for_user(USER, held_id)).status == PendingActionStatus.DENIED
+    assert (await pending_action_repo.get_for_user(USER, str(from_chat.id))).status == PendingActionStatus.PENDING
+    assert (await pending_action_repo.get_for_user(USER, str(from_another.id))).status == PendingActionStatus.PENDING
+    pending_db.published.assert_awaited_once()
+    assert pending_db.published.await_args.args[1]["id"] == held_id
+    assert pending_db.published.await_args.args[1]["status"] == "denied"
+    assert mcp.calls == []
+
+
+async def test_a_card_withdrawn_by_a_stop_cannot_be_approved(work_db, pending_db, thread):
+    work = await open_work()
+    await run_until_held(work, FakeMcp())
+    [held_id] = (await work_repo.get(work.id)).approval_ids
+    await work_runner.stop(work.id, USER)
+    await work_runner.idle()
+    approving = MagicMock()
+    approving.tool_router.call_tool = AsyncMock(return_value="{}")
+
+    with (
+        patch("app.domain.approvals.service.record_decision", AsyncMock()),
+        pytest.raises(ApprovalNotPending) as refused,
+    ):
+        await ApprovalService(gateway=approving, system_prompt=stub_system_prompt([])).approve(held_id, user_id=USER)
+
+    assert _APPROVAL_STATUS[type(refused.value)] == 409
+    approving.tool_router.call_tool.assert_not_awaited()
+
+
+async def test_stop_writes_the_work_stopped_line_in_the_thread_and_publishes_it(work_db, pending_db, chat_db):
+    work = await open_work()
+
+    await work_runner.stop(work.id, USER)
+
+    session = chat_db.session()._session
+    [line] = session.query(Message).all()
+    session.close()
+    assert line.role == "decision"
+    assert line.content == WORK_STOPPED_LINE == "Travail arrêté : ce qui était fait reste fait"
+    assert line.context_id == "ctx-1"
+    assert line.decision == {"answer": "work_stopped", "summary": work.title, "workId": work.id}
+    chat_db.chat_published.assert_awaited_once()
+    assert chat_db.chat_published.await_args.args[1]["content"] == WORK_STOPPED_LINE
+
+
+async def test_stopping_a_waiting_work_withdraws_its_cards_too(work_db, pending_db, thread):
+    work = await open_work()
+    card = await pending_action_service.create(USER, "delete_task", {"id": "t-1"}, source="work", context_id="ctx-1")
+    await work_repo.add_approval(work.id, str(card.id))
+    await work_service.update(work.id, status=WorkStatus.WAITING, waiting_for="Votre réponse")
+
+    stopped = await work_runner.stop(work.id, USER)
+
+    assert stopped.status is WorkStatus.STOPPED
+    assert (await pending_action_repo.get_for_user(USER, str(card.id))).status == PendingActionStatus.DENIED
+    assert thread.create.await_args.kwargs["content"] == WORK_STOPPED_LINE
+
+
+async def test_a_failing_withdrawal_still_leaves_the_line(work_db, thread):
+    work = await open_work()
+    await work_repo.add_approval(work.id, "a-1")
+
+    with patch("app.domain.work.service.abandon_approval_ids", AsyncMock(side_effect=RuntimeError("db down"))):
+        stopped = await work_runner.stop(work.id, USER)
+
+    assert stopped.status is WorkStatus.STOPPED
+    assert thread.create.await_args.kwargs["content"] == WORK_STOPPED_LINE
+
+
+def test_the_next_turn_reads_the_work_stopped_line():
+    note = decision_note({"answer": "work_stopped", "summary": "Tri des vieilles tâches", "workId": "w-1"}, "16:15")
+
+    assert note == (
+        "[Il a arrêté le travail « Tri des vieilles tâches » : ce qui était fait reste fait, "
+        "le reste ne se fera pas (16:15)]"
+    )
 
 
 async def test_shutdown_cancels_the_runs_and_leaves_them_running(work_db, thread):
@@ -417,6 +540,40 @@ async def test_a_complex_request_ends_the_chat_turn_before_the_work(work_db, thr
     assert work.report.startswith("Menus et liste prêts")
     assert work.now == "Je compare les trois magasins"
     assert [s["done"] for s in work.steps] == [True, True, False, False]
+
+
+async def test_the_tidying_work_leaves_a_card_kept_on_it_and_waits(work_db, pending_db, thread):
+    fake = FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)
+    router = ToolRouter(natives=build_native_registry())
+    mcp = FakeMcp()
+    history = AsyncMock(side_effect=lambda _u, **kw: [{"role": "user", "content": kw["pending_message"]}])
+    with (
+        container.override(llm_gateway=gateway(router=router, client=fake)),
+        patch("app.llm.gateway.build_history", history),
+        patch("app.llm.gateway.client_for", AsyncMock(side_effect=lambda _u, c: c)),
+        patch("app.llm.tools.mcp_client", mcp),
+        patch("app.runtime.loop.record_llm_usage"),
+    ):
+        answer = await run_tool_loop(
+            "Tu es Maggie.",
+            [{"role": "user", "content": "Fais le tri dans mes vieilles tâches et supprime celles qui traînent."}],
+            await router.get_tool_definitions(),
+            client=fake,
+            tool_router=OriginToolRouter(router, owner_message_origin(MESSAGE)),
+            user_id=USER,
+            model="fake",
+            source="chat_stream",
+            context_id="ctx-1",
+        )
+        await work_runner.idle()
+
+    assert answer["response"] == "Je m'en occupe, monsieur."
+    (work,) = await work_repo.find_active(USER)
+    assert work.title == "Tri des vieilles tâches" and work.status is WorkStatus.WAITING
+    [card_id] = work.approval_ids
+    card = await pending_action_repo.get_for_user(USER, card_id)
+    assert card.tool_name == "delete_task" and card.status == PendingActionStatus.PENDING
+    assert mcp.calls == []
 
 
 async def test_a_small_request_opens_no_work(work_db):

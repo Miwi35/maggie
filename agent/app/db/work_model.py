@@ -55,6 +55,8 @@ class Work(AgentBase):
     message_id = Column(String(26), nullable=True)
     context_id = Column(String(32), nullable=True)
     proaction_id = Column(String(64), nullable=True)
+    # The approval cards its runs left (MAG-1095): a stop withdraws those still pending. Not in the JSON contract.
+    approval_ids = Column(JSONB, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     finished_at = Column(DateTime(timezone=True), nullable=True)

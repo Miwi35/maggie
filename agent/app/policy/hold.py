@@ -2,8 +2,10 @@
 
 import json
 import logging
+from collections.abc import Awaitable, Callable
 
 from app.domain.approvals.pending import pending_action_service
+from app.llm.tool_failures import PENDING_APPROVAL_STATUS, tool_result_status
 from app.llm.tools import PENDING_APPROVAL_MESSAGE
 from app.policy.summary import GENERIC_LABEL, REASON_SEPARATOR, build_summary, title_of, write_sentence
 
@@ -45,3 +47,36 @@ async def hold_for_approval(
     return json.dumps(
         {"status": "pending_approval", "approval_id": str(action.id), "message": PENDING_APPROVAL_MESSAGE}
     )
+
+
+class HeldApprovalsRouter:
+    """A ToolRouter that hands `on_held` the id of every card its calls left waiting (MAG-1095).
+
+    A work keeps them, so that stopping it withdraws the cards it posed: its runs leave no blocks to read them from.
+    """
+
+    def __init__(self, router, on_held: Callable[[str], Awaitable[None]]):
+        self._router = router
+        self._on_held = on_held
+
+    async def get_tool_definitions(self, *args, **kwargs) -> list[dict]:
+        return await self._router.get_tool_definitions(*args, **kwargs)
+
+    async def call_tool(self, name: str, arguments: dict, **kwargs) -> str:
+        result = await self._router.call_tool(name, arguments, **kwargs)
+        if tool_result_status(result) == PENDING_APPROVAL_STATUS:
+            approval_id = _approval_id(result)
+            if approval_id:
+                try:
+                    await self._on_held(approval_id)
+                except Exception as e:
+                    logger.error(f"Could not keep the approval {approval_id} held by {name}: {e}")
+        return result
+
+
+def _approval_id(result: str) -> str | None:
+    try:
+        approval_id = json.loads(result).get("approval_id")
+    except (json.JSONDecodeError, AttributeError):
+        return None
+    return approval_id if isinstance(approval_id, str) and approval_id else None

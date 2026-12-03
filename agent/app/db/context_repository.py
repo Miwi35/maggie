@@ -126,6 +126,8 @@ class ContextRepository:
             await conn.execute(text("ALTER TABLE agent_journal_run ADD COLUMN IF NOT EXISTS versions JSONB"))
             # MAG-1084 — what each model a run spoke to cost it.
             await conn.execute(text("ALTER TABLE agent_journal_run ADD COLUMN IF NOT EXISTS usage_by_model JSONB"))
+            # MAG-1095 — the approval cards a work left, withdrawn when it is stopped.
+            await conn.execute(text("ALTER TABLE agent_work ADD COLUMN IF NOT EXISTS approval_ids JSONB"))
             await conn.execute(
                 text(
                     "INSERT INTO agent_rule_version "
