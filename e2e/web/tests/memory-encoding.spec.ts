@@ -10,7 +10,7 @@ import { HomePage } from '../pages/HomePage.js'
  * After a few minutes of silence on a subject, a background pass writes the carte of the passage on top of
  * its conversation file and the obvious fiche, without waiting for the night, and says in `journal.md` that
  * it was this pass. Nothing is asked of Maggie during the turn: the answer below calls no tool. The model is
- * the fake (13-memory-encoding.yaml) and the bucket the simulated one.
+ * the fake (00-memory-encoding.yaml) and the bucket the simulated one.
  *
  * The stack's clock barely ticks in CI (MAG-234), so the silence cannot be waited for: the journey asks the
  * agent to run the pass at an instant past the delay (`POST /e2e/memory/{user}/encode`), for this user only.
@@ -54,8 +54,10 @@ test('a subject that went quiet gets its carte and its obvious fiche, and the jo
     await call(api, 'delete', user)
     await new HomePage(page).open()
 
-    // Given an exchange where the owner says something obvious in passing, answered without any tool,
-    const answer = await withChatLock(async () => {
+    // Given an exchange where the owner says something obvious in passing, answered without any tool.
+    // The chat lock stays held until the fiche exists: a turn of another journey on this shared account would
+    // otherwise keep the thread « answering » or add its messages to the passage while the pass looks at it.
+    await withChatLock(async () => {
       const body = await page.evaluate(
         async ({ message, token }) => {
           const response = await fetch('/agent/chat/stream', {
@@ -67,17 +69,16 @@ test('a subject that went quiet gets its carte and its obvious fiche, and the jo
         },
         { message: SENTENCE, token: session.token },
       )
-      return assistantText(parseAgUiStream(body))
-    })
-    expect(answer).toContain('repas de famille')
+      expect(assistantText(parseAgUiStream(body))).toContain('repas de famille')
 
-    // When the silence goes past the delay, Then the obvious fiche exists, with no other action from anyone.
-    const written = async (): Promise<boolean> => {
-      await encodeNow()
-      await push()
-      return (await state()).local.includes(FICHE)
-    }
-    await expect.poll(written, { timeout: 60_000 }).toBe(true)
+      // When the silence goes past the delay, Then the obvious fiche exists, with no other action from anyone.
+      const written = async (): Promise<boolean> => {
+        await encodeNow()
+        await push()
+        return (await state()).local.includes(FICHE)
+      }
+      await expect.poll(written, { timeout: 60_000 }).toBe(true)
+    })
 
     // And it cites the conversation and the minute where the owner said it.
     const files = (await state()).local.filter((f) => f.startsWith('Conversations/'))

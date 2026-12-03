@@ -11,6 +11,11 @@ vi.mock('react-admin', () => ({
 
 vi.mock('react-router-dom', () => ({
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
 }))
 
 class SilentEventSource {
@@ -393,5 +398,38 @@ describe('AgentSettings — Mémoire tab (MAG-20)', () => {
     await waitFor(() => expect(screen.getByLabelText('Digest du matin')).not.toBeChecked())
     vi.unstubAllGlobals()
     vi.stubGlobal('EventSource', SilentEventSource)
+  })
+})
+
+describe('AgentSettings — links to the versions of a rule (MAG-1088)', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('links a learned skill to its versions but not a shipped one', async () => {
+    stubAgentApi([], {
+      'GET /agent/skills': new Response(
+        JSON.stringify([
+          { name: 'courses', description: 'Les courses', tags: [], shipped: false },
+          { name: 'releves', description: 'Les relevés', tags: [], shipped: true },
+        ]),
+      ),
+    })
+    render(<AgentSettings />)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Compétences' }))
+
+    expect(await screen.findByRole('link', { name: 'courses' })).toHaveAttribute('href', '/settings/agent/rules/skill/courses')
+    expect(screen.getByText('releves')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'releves' })).toBeNull()
+  })
+
+  test('labels a skill preference with its skill and links it', async () => {
+    stubAgentApi([
+      { id: 'i3', content: 'Digest en trois lignes', kind: 'skill', skill: 'digest', createdAt: null, updatedAt: null },
+    ])
+    await openInstructionsTab()
+
+    const row = (await screen.findByRole('link', { name: 'Digest en trois lignes' })).closest('tr') as HTMLElement
+    expect(within(row).getByText('Compétence · digest')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Digest en trois lignes' })).toHaveAttribute('href', '/settings/agent/rules/instruction/i3')
   })
 })

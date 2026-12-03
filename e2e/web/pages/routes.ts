@@ -45,6 +45,7 @@ export const ROUTES = {
   mealSettings: '/settings/meals',
   googleSettings: '/settings/google',
   agentSettings: '/settings/agent',
+  ruleVersions: (kind: 'skill' | 'instruction', key: string) => `/settings/agent/rules/${kind}/${encodeURIComponent(key)}`,
   // Finance (MAG-102). Four screens are react-admin resources and the others are
   // custom routes; nothing on screen says which, so they sit together here.
   accounts: '/accounts',

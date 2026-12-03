@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNotify } from 'react-admin'
-import { useSearchParams } from 'react-router-dom'
+import { Link as RouterLink, useSearchParams } from 'react-router-dom'
+import Link from '@mui/material/Link'
+import { rulePage } from './ruleVersions'
 import { AGENT_STREAMS, agentTopic, getStoredUserId } from '../../hooks/agentTopics'
 import { mercureUrl } from '../../hooks/mercureUrl'
 import { announceAgentName } from '../../hooks/useAgentName'
@@ -60,21 +62,24 @@ interface Proaction {
   completedAt: string | null
 }
 
+const TAB_PARAMS: Record<string, number> = { instructions: 1, skills: 2, journal: 5 }
+
 const PROACTION_TOPICS = ['/api/proactions/{id}']
 const PROACTION_REFETCH_DELAYS_MS = [1500, 5000]
 
-type InstructionKind = 'planning' | 'behavior'
+type InstructionKind = 'planning' | 'behavior' | 'skill'
 
 interface Instruction {
   id: string
   content: string
   kind: InstructionKind
+  skill?: string | null
   createdAt: string | null
   updatedAt: string | null
 }
 
 /** What each kind is for, in the words of the tab (MAG-22). */
-const instructionKinds: Array<{ value: InstructionKind; label: string; placeholder: string }> = [
+const instructionKinds: Array<{ value: Exclude<InstructionKind, 'skill'>; label: string; placeholder: string }> = [
   {
     value: 'planning',
     label: 'Planification',
@@ -88,14 +93,19 @@ const instructionKinds: Array<{ value: InstructionKind; label: string; placehold
 ]
 
 /** Derived, so the chip in the table and the option in the form cannot drift apart. */
-const instructionKindLabels = Object.fromEntries(
-  instructionKinds.map((kind) => [kind.value, kind.label]),
-) as Record<InstructionKind, string>
+const instructionKindLabels = {
+  ...(Object.fromEntries(instructionKinds.map((kind) => [kind.value, kind.label])) as Record<
+    Exclude<InstructionKind, 'skill'>,
+    string
+  >),
+  skill: 'Compétence',
+}
 
 interface SkillSummary {
   name: string
   description: string
   tags: string[]
+  shipped?: boolean
 }
 
 interface SkillForm {
@@ -161,7 +171,7 @@ export const AgentSettings = () => {
   const [editDialog, setEditDialog] = useState<SkillForm | null>(null)
   const [savingSkill, setSavingSkill] = useState(false)
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState(searchParams.get('tab') === 'journal' ? 5 : 0)
+  const [tab, setTab] = useState(TAB_PARAMS[searchParams.get('tab') ?? ''] ?? 0)
 
   const loadProactions = useCallback(async () => {
     try {
@@ -564,12 +574,18 @@ export const AgentSettings = () => {
                     {instructions.map((i) => (
                       <TableRow key={i.id}>
                         <TableCell>
-                          <Typography variant="body2">{i.content}</Typography>
+                          <Link component={RouterLink} to={rulePage('instruction', i.id)} variant="body2" color="inherit" underline="hover">
+                            {i.content}
+                          </Link>
                         </TableCell>
                         <TableCell>
                           <Chip
                             size="small"
-                            label={instructionKindLabels[i.kind] ?? i.kind}
+                            label={
+                              i.kind === 'skill' && i.skill
+                                ? `Compétence · ${i.skill}`
+                                : (instructionKindLabels[i.kind] ?? i.kind)
+                            }
                             color={i.kind === 'behavior' ? 'secondary' : 'default'}
                           />
                         </TableCell>
@@ -658,9 +674,22 @@ export const AgentSettings = () => {
                       <>
                         <TableRow key={s.name}>
                           <TableCell>
-                            <Typography variant="body2" fontWeight="medium">
-                              {s.name}
-                            </Typography>
+                            {s.shipped ? (
+                              <Typography variant="body2" fontWeight="medium">
+                                {s.name}
+                              </Typography>
+                            ) : (
+                              <Link
+                                component={RouterLink}
+                                to={rulePage('skill', s.name)}
+                                variant="body2"
+                                fontWeight="medium"
+                                color="inherit"
+                                underline="hover"
+                              >
+                                {s.name}
+                              </Link>
+                            )}
                           </TableCell>
                           <TableCell>
                             <Typography variant="body2">{s.description}</Typography>
