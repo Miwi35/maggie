@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from datetime import date
+from datetime import date, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
@@ -330,7 +330,17 @@ async def test_a_count_question_brings_the_count_into_the_prompt(env, memory):
 
     sources = Sources(agent_memory=memory)
 
-    with container.override(llm_client=FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)):
+    # The prompt and the fake model's `${month}` read the clock: pin it on the day the pizzas were counted.
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 11, 23, 10, 0, tzinfo=ZoneInfo("Europe/Paris")).astimezone(tz)
+
+    with (
+        patch("app.runtime.system_prompt.datetime", Frozen),
+        patch("app.providers.fake_llm.datetime", Frozen),
+        container.override(llm_client=FakeAnthropicClient(fixtures_dir=DEFAULT_FIXTURES_DIR)),
+    ):
         blocks = await SystemPrompt(sources).build(USER_A, moment="chat", about=ASKED, exclude_message_id="m-1")
 
     assert any("Propriétaire : 3 message(s)" in block["text"] for block in blocks)
