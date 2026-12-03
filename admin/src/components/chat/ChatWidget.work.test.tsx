@@ -45,7 +45,8 @@ function feed(): MockEventSource {
 }
 
 function chatStream(): MockEventSource {
-  const es = MockEventSource.instances.find((i) => i.url.includes('/chat/'))
+  const es = MockEventSource.instances.find((i) => new URL(i.url, 'http://localhost').searchParams.getAll('match').includes('/chat/user-1'),
+  )
   if (!es) throw new Error('No subscription to the chat topic')
   return es
 }
@@ -97,7 +98,7 @@ function Where() {
   return <div data-testid="where">{location.pathname + location.search}</div>
 }
 
-function stubFetch(active: unknown[] = [], stop: (url: string) => number = () => 200, approvals: unknown[] = []) {
+function stubFetch(active: unknown[] = [], stop: (url: string) => number = () => 200, approvals: unknown[] = [], messages: unknown[] = []) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
       return Promise.resolve({ ok: stop(url) < 300, status: stop(url), json: () => Promise.resolve({}) })
@@ -105,6 +106,7 @@ function stubFetch(active: unknown[] = [], stop: (url: string) => number = () =>
     let body: unknown = []
     if (url.includes('/agent/work')) body = active
     else if (url.includes('/agent/approvals')) body = approvals
+    else if (url.includes('/agent/messages')) body = messages
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) })
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -138,9 +140,8 @@ describe('ChatWidget work line (MAG-1091)', () => {
   })
 
   test('a running work published on Mercure shows its line under the answer', async () => {
-    stubFetch()
+    stubFetch([], () => 200, [], [answer])
     renderWidget()
-    publish(chatStream(), answer)
     await screen.findByText("Je m'en occupe, monsieur.")
     expect(screen.queryByTestId('work-line')).not.toBeInTheDocument()
 
@@ -150,7 +151,7 @@ describe('ChatWidget work line (MAG-1091)', () => {
     expect(within(line).getByTestId('work-line-now')).toHaveTextContent("J'attends le virement de la mutuelle…")
     expect(within(line).getByTestId('work-line-detail')).toHaveTextContent('Remboursement de la mutuelle · 2 étapes sur 4')
     expect(within(line).getByRole('button', { name: 'Arrêter' })).toBeInTheDocument()
-    const bubble = document.getElementById('msg-m1')!
+    const bubble = screen.getByText("Je m'en occupe, monsieur.")
     expect(bubble.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -210,15 +211,17 @@ describe('ChatWidget work line (MAG-1091)', () => {
     stubFetch()
     renderWidget()
 
-    publish(chatStream(), {
+    const stopped = {
       id: 'd1',
       role: 'decision',
       content: 'Travail arrêté : ce qui était fait reste fait',
       createdAt: '2026-11-26T10:00:00Z',
       decision: { answer: 'work_stopped' },
+    }
+    await waitFor(() => {
+      publish(chatStream(), stopped)
+      expect(screen.getByText(stopped.content)).toBeInTheDocument()
     })
-
-    expect(await screen.findByText('Travail arrêté : ce qui était fait reste fait')).toBeInTheDocument()
   })
 
   test('a card of a stopped work published denied leaves the pending state', async () => {

@@ -4,7 +4,8 @@ import { AgentSettings } from './AgentSettings'
 
 let query = ''
 
-vi.mock('react-admin', () => ({ useNotify: () => vi.fn() }))
+const notify = vi.fn()
+vi.mock('react-admin', () => ({ useNotify: () => notify }))
 vi.mock('react-router-dom', () => ({
   useSearchParams: () => [new URLSearchParams(query), vi.fn()],
 }))
@@ -26,9 +27,9 @@ describe('AgentSettings — tabs', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([]))))
   })
 
-  test('the tabs follow the mock-up order', () => {
+  test('the tabs follow the mock-up order', async () => {
     render(<AgentSettings />)
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual([
       'Personnalité',
       'Travaux',
       'Journal',
@@ -39,17 +40,18 @@ describe('AgentSettings — tabs', () => {
     ])
   })
 
-  test('Instructions is now called Consignes', () => {
+  test('Instructions is now called Consignes', async () => {
     render(<AgentSettings />)
+    await screen.findByRole('tab', { name: 'Consignes' })
     expect(screen.queryByRole('tab', { name: 'Instructions' })).not.toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Consignes' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Consignes' })).toBeInTheDocument()
   })
 
-  test('?tab=travaux opens the Travaux tab', () => {
+  test('?tab=travaux opens the Travaux tab', async () => {
     query = 'tab=travaux'
     render(<AgentSettings />)
-    expect(screen.getByRole('tab', { name: 'Travaux' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByTestId('work-tab')).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Travaux' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByTestId('work-tab')).toBeInTheDocument()
   })
 
   test.each([
@@ -58,21 +60,21 @@ describe('AgentSettings — tabs', () => {
     ['consignes', 'Consignes'],
     ['proactions', 'Proactions'],
     ['memoire', 'Mémoire'],
-  ])('?tab=%s opens its tab', (key, label) => {
+  ])('?tab=%s opens its tab', async (key, label) => {
     query = `tab=${key}`
     render(<AgentSettings />)
-    expect(screen.getByRole('tab', { name: label })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: label })).toHaveAttribute('aria-selected', 'true')
   })
 
-  test('an unknown key falls back to Personnalité', () => {
+  test('an unknown key falls back to Personnalité', async () => {
     query = 'tab=nope'
     render(<AgentSettings />)
-    expect(screen.getByRole('tab', { name: 'Personnalité' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('tab', { name: 'Personnalité' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  test('?tab=journal&turn= still unfolds the turn', () => {
+  test('?tab=journal&turn= still unfolds the turn', async () => {
     query = 'tab=journal&turn=t1'
     render(<AgentSettings />)
-    expect(screen.getByTestId('journal')).toHaveTextContent('t1')
+    expect(await screen.findByTestId('journal')).toHaveTextContent('t1')
   })
 })
