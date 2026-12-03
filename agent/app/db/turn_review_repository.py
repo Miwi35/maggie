@@ -39,6 +39,14 @@ class TurnReviewRepository:
             await session.refresh(review)
             return review
 
+    async def set_proposal(self, review_id: str, proposal: dict) -> None:
+        """Replace the proposal of a tagged run: what became of it is kept under `applied`."""
+        async with agent_session() as session:
+            kept = await session.get(TurnReview, review_id)
+            if kept is not None:
+                kept.proposal = proposal
+                await session.commit()
+
     async def list_for_user(self, user_id: str, limit: int = 100) -> list[TurnReview]:
         """The user's tagged runs, newest first."""
         async with agent_session() as session:

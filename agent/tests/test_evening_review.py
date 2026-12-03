@@ -386,7 +386,7 @@ async def test_the_review_is_a_journal_line_with_its_usage(review_db):
     await review(FakeJudge(OK, miss))
 
     [line] = journal(review_db)
-    assert (line.summary, line.day) == ("2 tours relus · 1 ratés", "2026-12-01")
+    assert (line.summary, line.day) == ("2 tours relus · 1 ratés · 0 corrections · 0 suggestions", "2026-12-01")
     model = models.model_for(models.REVIEW)
     assert line.usage_by_model[model]["input"] == 200
     assert line.usage_by_model[model]["output"] == 40

@@ -8,7 +8,7 @@ runs already filed against those same versions. No tool is offered, none is call
 Once a local day per owner, from `evening_review_hour` (before the memory's night): the `chat`, `proaction` and
 `planning` turns started since the last review, not filed yet, oldest first, at most `evening_review_max_turns`.
 An unreadable answer files nothing: the turn comes back the next evening. The whole review is one `review` line of
-the journal with what it cost. Applying a proposal is the next ticket's.
+the journal with what it cost. A miss in what is personal is mended at once (`apply.py`, MAG-1092).
 """
 
 import asyncio
@@ -36,6 +36,7 @@ from app.llm.client import client_for
 from app.llm.models import REVIEW, effort_kwargs, model_for
 from app.memory.ulid import is_ulid
 from app.metrics import record_llm_usage, turn_usage, usage_kwargs
+from app.review.apply import APPLIED_PROPOSITION, APPLIED_VERSION, apply_proposal
 from app.skills.index import skill_index
 
 logger = logging.getLogger(__name__)
@@ -235,16 +236,30 @@ class EveningReview:
                     review = None
                 if review is not None:
                     filed.append(review)
+        turn_at = {turn.id: turn.started_at for turn in turns}
+        for review in filed:
+            await apply_proposal(review, user_id=user_id, turn_at=turn_at.get(review.turn_id))
         misses = sum(1 for review in filed if review.verdict == VERDICT_MISS)
+        applied = [(review.proposal or {}).get("applied") for review in filed]
+        versions, proposals = applied.count(APPLIED_VERSION), applied.count(APPLIED_PROPOSITION)
+        suggestions = applied.count("suggestion")
         await journal_repo.record_review(
             user_id,
             now.astimezone(tz).date().isoformat(),
             now,
             int((time.monotonic() - started) * 1000),
-            f"{len(filed)} tours relus · {misses} ratés",
+            f"{len(filed)} tours relus · {misses} ratés · {versions} corrections · {suggestions} suggestions"
+            + (f" · {proposals} propositions" if proposals else ""),
             usage,
         )
-        return {"reviewed": len(filed), "misses": misses, "runs": [review.to_dict() for review in filed]}
+        return {
+            "reviewed": len(filed),
+            "misses": misses,
+            "versions": versions,
+            "proposals": proposals,
+            "suggestions": suggestions,
+            "runs": [review.to_dict() for review in filed],
+        }
 
     async def _turns(self, user_id: str, now: datetime) -> list[JournalRun]:
         """The turns started since the last review (a day back for the first), not filed yet, oldest first."""
