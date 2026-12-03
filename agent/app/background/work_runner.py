@@ -37,7 +37,10 @@ class WorkRunner:
         # Held: the event loop keeps only a weak reference to a running task.
         self._tasks: dict[str, asyncio.Task] = {}
 
-    def start(self, work: Work, *, resumed: bool = False) -> asyncio.Task:
+    def start(self, work: Work) -> None:
+        self._spawn(work)
+
+    def _spawn(self, work: Work, *, resumed: bool = False) -> asyncio.Task:
         task = asyncio.create_task(self._run(work, resumed=resumed))
         self._tasks[work.id] = task
         task.add_done_callback(lambda _: self._tasks.pop(work.id, None))
@@ -54,7 +57,7 @@ class WorkRunner:
             return
         if await work_service.update(work_id, status=WorkStatus.RUNNING, next_check=None) is None:
             return
-        await asyncio.wait({self.start(work, resumed=True)})
+        await asyncio.wait({self._spawn(work, resumed=True)})
 
     async def idle(self) -> None:
         """Wait until no work is running — tests."""
