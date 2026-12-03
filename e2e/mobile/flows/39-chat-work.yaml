@@ -1,0 +1,96 @@
+appId: com.maggie.app.e2e
+name: 39-chat-work
+tags:
+  - chat
+---
+# Follow and stop a work from the phone (MAG-1094, journey MAG-99).
+#
+# `07z-work-mutuelle-open` opens a work under Maggie's answer and `07y-work-mutuelle-run` leaves it
+# `waiting`: the activity line shows in the thread, Maggie › Travaux shows its card, and « Arrêter »
+# takes both away while the thread keeps the line « Travail arrêté… » (MAG-1095). Then
+# `07u-work-tidy-open` / `07t-work-tidy-run` open a work that holds a deletion: stopping it from the
+# activity line withdraws the card too.
+#
+# Text selectors are regexes wrapped in `.*`, for the reason given in `01`.
+
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      e2e_journey: e2e/mobile/flows/39-chat-work.yaml
+
+- runFlow: ../subflows/sign-in.yaml
+
+- runFlow: ../subflows/open-chat.yaml
+- extendedWaitUntil:
+    visible:
+      id: "chat_input"
+    timeout: 20000
+- assertNotVisible:
+    id: "work_line"
+
+- tapOn:
+    id: "chat_input"
+- inputText: "Surveille le remboursement de la mutuelle et préviens-moi quand il arrive."
+- tapOn:
+    id: "chat_send"
+
+- extendedWaitUntil:
+    visible: ".*Je m'en occupe, monsieur. Je vous préviens quand il arrive.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*J'attends le virement de la mutuelle….*"
+    timeout: 60000
+- assertVisible: ".*Remboursement de la mutuelle.*"
+- assertVisible:
+    id: "work_line_stop"
+
+# The line opens Maggie › Travaux.
+- tapOn:
+    id: "work_line"
+- extendedWaitUntil:
+    visible:
+      id: "work_card"
+    timeout: 20000
+- assertVisible: ".*Remboursement de la mutuelle.*"
+- assertVisible: ".*En attente.*"
+- assertVisible: ".*Le virement sur le compte courant.*"
+- assertVisible: ".*demain 9:00.*"
+
+# Stopped from the card: it leaves « En cours ».
+- tapOn:
+    id: "work_stop"
+- extendedWaitUntil:
+    notVisible:
+      id: "work_card"
+    timeout: 20000
+
+# Back in the thread: no activity line, and the line the agent leaves.
+- tapOn: "Retour"
+- extendedWaitUntil:
+    visible:
+      id: "chat_input"
+    timeout: 20000
+- assertNotVisible:
+    id: "work_line"
+- assertVisible: ".*Travail arrêté : ce qui était fait reste fait.*"
+
+# A work that holds a deletion card: « Arrêter » on its line withdraws the card.
+- tapOn:
+    id: "chat_input"
+- inputText: "Fais le tri dans les vieilles tâches."
+- tapOn:
+    id: "chat_send"
+- extendedWaitUntil:
+    visible:
+      id: "work_line"
+    timeout: 60000
+- tapOn:
+    id: "work_line_stop"
+- extendedWaitUntil:
+    notVisible:
+      id: "work_line"
+    timeout: 20000
+- assertNotVisible: ".*Autoriser.*"
+- assertVisible: ".*Travail arrêté : ce qui était fait reste fait.*"
