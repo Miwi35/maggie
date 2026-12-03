@@ -1,0 +1,21 @@
+# Named 07t so it is read before 07u, whose words the work's request repeats.
+# The run of a work that deletes (MAG-1095): `delete_*` is held, so it leaves a card, then waits for the answer —
+# the work stays `waiting`, which a journey can stop to withdraw the card.
+name: work-tidy-run
+description: The run of the « Tri des vieilles tâches » work — a held deletion, then it waits.
+
+match:
+  system_contains: "Tu travailles en tâche de fond"
+  user_contains: ["[Travail en cours]", "Tri des vieilles tâches"]
+
+turns:
+  - tools:
+      - name: delete_task
+        input:
+          id: "tache-e2e-ancienne"
+      - name: update_work
+        input:
+          now: "J'attends votre réponse sur la suppression"
+          waitingFor: "Votre réponse sur la suppression"
+          nextCheck: "${tomorrow}T09:00:00"
+  - text: "Une suppression attend votre accord."

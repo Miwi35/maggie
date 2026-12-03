@@ -21,6 +21,8 @@ _CHANNEL_NAMES = {"chat": "chat", "notification": "notification", "voice": "voix
 APPROVED = "approved"
 DENIED = "denied"
 EXPIRED = "expired"
+# Not an answer to a card: the owner stopped a work in progress (MAG-1095).
+WORK_STOPPED = "work_stopped"
 
 _ANSWERS = {
     PendingActionStatus.APPROVED: APPROVED,
@@ -54,6 +56,9 @@ def decision_note(decision: dict, when: str) -> str:
     """What the next model call reads in the user's turn, from the stored `decision` and a local time label."""
     summary = _lowered(without_reason(str(decision.get("summary") or ""))).strip()
     answer = decision.get("answer")
+    if answer == WORK_STOPPED:
+        title = str(decision.get("summary") or "").strip()
+        return f"[Il a arrêté le travail « {title} » : ce qui était fait reste fait, le reste ne se fera pas ({when})]"
     if answer == EXPIRED:
         return f"[Ta demande est restée sans réponse : elle a expiré — {summary} ({when})]"
     word = "Autoriser" if answer == APPROVED else "Refuser"

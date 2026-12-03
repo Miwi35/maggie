@@ -2,13 +2,19 @@
 
 import logging
 
+from app.db.models import DECISION_ROLE
 from app.db.work_model import ACTIVE, Work, WorkStatus
 from app.db.work_repository import work_repo
+from app.domain.conversation.service import message_service
 from app.domain.work.errors import WorkFinished, WorkNotFound
+from app.llm.replace import abandon_approval_ids
 from app.mercure import topics
 from app.mercure.publisher import MercurePublisher
+from app.policy.decision import WORK_STOPPED
 
 logger = logging.getLogger(__name__)
+
+WORK_STOPPED_LINE = "Travail arrêté : ce qui était fait reste fait"
 
 
 class WorkService:
@@ -47,10 +53,29 @@ class WorkService:
         return work
 
     async def stop(self, work_id: str, user_id: str) -> Work:
+        """Mark the work `stopped`, withdraw the cards it left waiting, and say so in its thread (MAG-1095).
+
+        Nothing of the work runs any more: a withdrawn card is `denied`. What was done stays done. A step that
+        fails is logged and does not keep the next one from running.
+        """
         await self.stoppable(work_id, user_id)
         work = await self.finish(work_id, WorkStatus.STOPPED)
         if work is None:
             raise WorkFinished()
+        try:
+            await abandon_approval_ids(list(work.approval_ids or []))
+        except Exception as e:
+            logger.error(f"Could not withdraw the cards of the stopped work {work.id}: {e}")
+        try:
+            await message_service.create(
+                user_id=str(work.user_id),
+                role=DECISION_ROLE,
+                content=WORK_STOPPED_LINE,
+                context_id=work.context_id,
+                decision={"answer": WORK_STOPPED, "summary": work.title, "workId": work.id},
+            )
+        except Exception as e:
+            logger.error(f"Could not write the stop line of the work {work.id}: {e}")
         return work
 
     async def _publish(self, work: Work) -> None:

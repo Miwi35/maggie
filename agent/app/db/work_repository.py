@@ -84,6 +84,16 @@ class WorkRepository:
             found = await session.execute(select(Work).where(Work.id == work_id))
             return found.scalar_one_or_none()
 
+    async def add_approval(self, work_id: str, approval_id: str) -> None:
+        """Keep on the work the id of a card one of its runs left waiting (MAG-1095)."""
+        async with agent_session() as session:
+            found = await session.execute(select(Work.approval_ids).where(Work.id == work_id).with_for_update())
+            ids = found.scalar_one_or_none()
+            await session.execute(
+                update(Work).where(Work.id == work_id).values(approval_ids=[*(ids or []), approval_id])
+            )
+            await session.commit()
+
     async def finish(
         self,
         work_id: str,

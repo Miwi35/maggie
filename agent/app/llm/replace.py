@@ -80,7 +80,12 @@ def pending_approvals(blocks: Any) -> list[str]:
 
 async def abandon_approvals(blocks: Any) -> None:
     """Deny the cards a withdrawn or stopped turn left waiting, so they leave the screen."""
-    for approval_id in pending_approvals(blocks):
+    await abandon_approval_ids(pending_approvals(blocks))
+
+
+async def abandon_approval_ids(approval_ids: list[str]) -> None:
+    """Deny those of these cards still waiting, so they leave the screen; one that fails is logged, not raised."""
+    for approval_id in approval_ids:
         try:
             await pending_action_service.decide(approval_id, PendingActionStatus.DENIED)
         except Exception as exc:

@@ -49,7 +49,9 @@ class WorkRunner:
         try:
             if work.message_id:
                 await turn_runner.wait(work.message_id, timeout=TURN_WAIT_SECONDS)
-            result = await container.llm_gateway.work(work)
+            result = await container.llm_gateway.work(
+                work, on_held=lambda approval_id: work_repo.add_approval(work.id, approval_id)
+            )
             if result.get("error") or result.get("response") == ITERATION_LIMIT_MESSAGE:
                 logger.error(f"Work {work.id} failed: {result.get('error') or 'iteration limit'}")
                 await work_service.finish(work.id, WorkStatus.FAILED)

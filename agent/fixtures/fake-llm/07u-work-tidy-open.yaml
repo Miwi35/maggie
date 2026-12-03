@@ -1,0 +1,18 @@
+# A request to tidy the old tasks (MAG-1095): Maggie opens a work and ends her turn on it; 07t plays the run.
+name: work-tidy-open
+description: A tidying request opens a work whose run leaves a deletion card.
+
+match:
+  user_contains: "vieilles tâches"
+
+turns:
+  - tools:
+      - name: start_work
+        input:
+          title: "Tri des vieilles tâches"
+          request: "Faire le tri dans les vieilles tâches et supprimer celles qui traînent."
+          doneWhen: "Les vieilles tâches sont supprimées."
+          steps:
+            - "Repérer les vieilles tâches"
+            - "Supprimer celles qui traînent"
+  - text: "Je m'en occupe, monsieur."

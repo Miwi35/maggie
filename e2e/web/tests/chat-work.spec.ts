@@ -54,3 +54,38 @@ test('a complex request is taken on in the background, and its report lands in t
   const finished = (await (await api.get('/agent/work?status=finished')).json()) as Work[]
   expect(finished.find((work) => work.title === TITLE)?.report).toMatch(REPORT)
 })
+
+/**
+ * Stopping a work withdraws the cards it left and says so in the thread (MAG-1095).
+ *
+ * 07u-work-tidy-open.yaml opens the work; 07t-work-tidy-run.yaml has its run ask to delete a task —
+ * `delete_*` is held, so a card — and wait for the answer. The stop button comes with MAG-1091: the
+ * journey stops through the API, and the open chat updates through Mercure.
+ */
+test('stopping a work takes its card away and leaves its line in the thread', async ({ page, api }) => {
+  // Given no work, When the owner asks to tidy his old tasks…
+  await new HomePage(page).open()
+  const chat = new ChatPanel(page)
+  await chat.send('Fais le tri dans mes vieilles tâches et supprime celles qui traînent.')
+
+  // Then a deletion card waits in the chat.
+  const card = chat.approvalCards.first()
+  await expect(card).toHaveAttribute('data-status', 'pending', { timeout: 30_000 })
+  await expect(card.getByRole('button', { name: 'Autoriser' })).toBeVisible()
+  const actionId = await card.evaluate((el) => el.getAttribute('data-approval-id') ?? '')
+
+  // When the work is stopped…
+  const active = (await (await api.get('/agent/work?status=active')).json()) as Work[]
+  const work = active.find((w) => w.title === 'Tri des vieilles tâches')
+  expect(work, 'the tidying work is not running').toBeDefined()
+  expect((await api.post(`/agent/work/${work!.id}/stop`)).status()).toBe(200)
+
+  // Then the card is taken away without a reload, and the line says the work stopped.
+  await expect(card).toHaveAttribute('data-status', 'denied')
+  await expect(card.getByRole('button', { name: 'Autoriser' })).toHaveCount(0)
+  await expect(chat.bubbles('Travail arrêté : ce qui était fait reste fait')).toBeVisible()
+
+  // And the held action is denied.
+  const pending = (await (await api.get('/agent/approvals?status=pending')).json()) as { id: string }[]
+  expect(pending.map((action) => action.id)).not.toContain(actionId)
+})

@@ -24,7 +24,8 @@ async def get_work(
 
 @router.post("/work/{work_id}/stop")
 async def stop_work(work_id: str, user_id: str = Depends(get_current_user_id)):
-    """Stop the work: its run and everything it launched are cancelled, and nothing is posted (MAG-1081)."""
+    """Stop the work: its run and all it launched are cancelled (MAG-1081), its waiting cards withdrawn and a
+    line left in its thread (MAG-1095)."""
     try:
         work = await work_runner.stop(work_id, user_id)
     except WorkError as e:
