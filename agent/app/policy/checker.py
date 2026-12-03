@@ -39,7 +39,8 @@ _MIN_QUOTE_WORDS = 3
 _APOSTROPHES = str.maketrans({chr(0x2019): "'", chr(0x2018): "'"})
 _REMOVED = "[données externes retirées]"
 _READ_PREFIXES = ("get_", "list_", "search_", "preview_")
-_NEVER_CHECKED = frozenset({VERDICT_TOOL_NAME}) | MEMORY_TOOL_NAMES
+# A work's own tools write the work and nothing else; what its run writes is checked call by call (MAG-1081).
+_NEVER_CHECKED = frozenset({VERDICT_TOOL_NAME, "start_work", "update_work"}) | MEMORY_TOOL_NAMES
 _OWNER_COMMUNICATION = frozenset({"ask_owner", "send_voice_message"})
 # Same name as app.agents.delegate.DELEGATE_TOOL; not imported: the container imports this module.
 _DELEGATE = "delegate"

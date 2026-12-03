@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     chat_max_iterations: int = 5
     # Model calls a proaction may make: a busy morning card plans one trip per event (MAG-657, MAG-1068).
     proaction_max_iterations: int = 20
+    # Model calls a work in progress may make in the background (MAG-1081): several specialists, several domains.
+    work_max_iterations: int = 20
     # Proaction messages a worker takes without having acknowledged them: one, so the others share the queue.
     proaction_prefetch: int = 1
     # Anthropic client timeout: the SDK's implicit 10 min made explicit; a non-streamed 16000-token call must fit.

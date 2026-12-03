@@ -21,6 +21,7 @@ NUM_DATE_TIME_TOOLS = len(DATE_TIME_TOOLS)
 NUM_ANSWER_TOOLS = 2  # answer_approval (MAG-683), ask_owner (MAG-717)
 NUM_VOICE_TOOLS = len([SEND_VOICE_MESSAGE_TOOL])
 NUM_COACH_TOOLS = 1  # get_coach_method (MAG-778)
+NUM_WORK_TOOLS = 2  # start_work, update_work (MAG-1081)
 # Every native tool; the proaction tools are the API's since MAG-327, served over MCP
 NUM_DEFAULT_TOOLS = (
     NUM_MEMORY_TOOLS
@@ -30,6 +31,7 @@ NUM_DEFAULT_TOOLS = (
     + NUM_ANSWER_TOOLS
     + NUM_VOICE_TOOLS
     + NUM_COACH_TOOLS
+    + NUM_WORK_TOOLS
 )
 
 

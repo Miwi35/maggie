@@ -1,0 +1,18 @@
+# A request that has to wait for a third party opens a work (MAG-1081); 07y plays its run.
+name: work-mutuelle-open
+description: Watching for the health insurance refund opens a work.
+
+match:
+  user_contains: "remboursement de la mutuelle"
+
+turns:
+  - tools:
+      - name: start_work
+        input:
+          title: "Remboursement de la mutuelle"
+          request: "Surveiller l'arrivée du remboursement de la mutuelle sur le compte courant et prévenir monsieur."
+          doneWhen: "Le virement de la mutuelle est arrivé."
+          steps:
+            - "Vérifier le compte courant"
+            - "Prévenir monsieur"
+  - text: "Je m'en occupe, monsieur. Je vous préviens quand il arrive."

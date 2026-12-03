@@ -121,6 +121,10 @@ because otherwise they would fall through to "no scenario":
 | Encoding of a thread gone quiet (MAG-15), `MEMORY_ENCODE_AFTER_SECONDS` after its last message | `system_contains: tu écris la mémoire de maggie` |
 | Transcript cleanup, after Whisper | `user_contains: assistant de transcription` |
 | A proaction (`POST /agent/proaction`) | the prompt it was scheduled with |
+| The run of a work in progress (MAG-1081) | `system_contains: Tu travailles en tâche de fond` and its title |
+
+A work is opened in a chat turn by `start_work` and kept up to date by its run with `update_work`: a pair of
+scenarios plays one — `07x` opens it, `07w` runs it to its report; `07z` opens one that `07y` leaves waiting.
 
 The recall plan (MAG-973): `00-recall-plan-aggregate-pizzas.yaml` plans the count of pizzas over the month,
 `00-recall-plan-none.yaml` answers `{"plan": "aucun"}` to every other written message, so no chat scenario is

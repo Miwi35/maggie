@@ -11,6 +11,7 @@ from app.api.settings_routes import router as settings_router
 from app.api.skill_routes import router as skill_router
 from app.api.system_routes import router as system_router
 from app.api.voice_routes import router as voice_router
+from app.api.work_routes import router as work_router
 
 router = APIRouter()
 router.include_router(memory_router)
@@ -24,3 +25,4 @@ router.include_router(settings_router)
 router.include_router(voice_router)
 router.include_router(skill_router)
 router.include_router(rule_router)
+router.include_router(work_router)

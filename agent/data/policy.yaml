@@ -6,7 +6,7 @@
 # before the broad patterns; when none matches, `default` applies. A rule may
 # narrow itself with `when` (an argument must take one of the listed values)
 # and with `sources` (who asked, exact names, no glob: chat, chat_stream,
-# proaction, subagent:<name>, a2a). Every proaction — morning planning, digest,
+# proaction, subagent:<name>, a2a, work — the background run of a work in progress, MAG-1081). Every proaction — morning planning, digest,
 # trips, review — calls its tools as `proaction`. `approval` is never evaluated — it *is* the user's answer — and an
 # `ask` reached from `a2a` becomes `deny`, because no one is there to answer.
 #
@@ -29,6 +29,14 @@ rules:
     sources: ["chat", "chat_stream"]
     mode: allow
   - tools: ["memory_write_fiche", "memory_log_miss"]
+    mode: deny
+
+  # A work in progress is opened from a chat turn only (MAG-1081): never by a proaction, a
+  # sub-agent, a peer, nor by a work itself.
+  - tools: ["start_work"]
+    sources: ["chat", "chat_stream"]
+    mode: allow
+  - tools: ["start_work"]
     mode: deny
 
   # Maggie's own notes: hers to correct, or she would ask permission to forget

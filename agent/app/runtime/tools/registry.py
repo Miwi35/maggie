@@ -15,6 +15,8 @@ class ToolCallContext:
     user_id: str
     source: str
     context_id: str | None
+    # The owner's message the turn answers, when the router carries it (MAG-977): a work keeps it (MAG-1081).
+    origin: dict | None = None
 
 
 Handler = Callable[[dict, ToolCallContext], Awaitable[str]]

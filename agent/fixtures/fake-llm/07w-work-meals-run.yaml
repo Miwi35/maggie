@@ -1,0 +1,20 @@
+# Named 07w so it is read before 07x, whose sentence the work's request repeats, and before 45-grocery-list.
+# The background run of the work 07x opened (MAG-1081): Maggie ticks her steps, then writes her report.
+name: work-meals-run
+description: The run of the « Repas et courses de la semaine » work — one update, then the report.
+
+match:
+  system_contains: "Tu travailles en tâche de fond"
+  user_contains: ["[Travail en cours]", "Repas et courses de la semaine"]
+
+turns:
+  - tools:
+      - name: update_work
+        input:
+          now: "Je compare les trois magasins"
+          steps:
+            - {label: "Préparer les menus de la semaine", done: true}
+            - {label: "Faire la liste de courses", done: true}
+            - {label: "Comparer les magasins", done: false}
+            - {label: "Vous faire le point", done: false}
+  - text: "Menus et liste prêts. Le moins cher cette semaine : Leclerc, environ 12 € de moins que les deux autres."

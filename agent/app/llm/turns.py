@@ -243,6 +243,13 @@ class TurnRunner:
         await asyncio.wait({task}, timeout=STOP_WAIT_SECONDS)
         return True
 
+    async def wait(self, message_id: str, *, timeout: float | None = None) -> None:
+        """Wait until the turn answering `message_id` has ended, if this process runs it (MAG-1081)."""
+        task = self._tasks.get(message_id)
+        if task is None or task.done() or task is asyncio.current_task():
+            return
+        await asyncio.wait({task}, timeout=timeout)
+
     def _forget(self, message_id: str) -> None:
         self._tasks.pop(message_id, None)
         self._stopped.discard(message_id)
