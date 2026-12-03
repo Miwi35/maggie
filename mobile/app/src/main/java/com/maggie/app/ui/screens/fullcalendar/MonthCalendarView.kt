@@ -53,7 +53,7 @@ import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 
 private val SLOT_HEIGHT = 15.dp
-private val PERIOD_BAR_HEIGHT = 14.dp
+internal val PERIOD_BAR_HEIGHT = 14.dp
 
 /** The day number's row — the same on every day, so the slots below line up from one column to the next. */
 private val DAY_NUMBER_HEIGHT = 20.dp
@@ -432,12 +432,13 @@ private fun ContinuousEventChip(
 }
 
 @Composable
-private fun PeriodBarSegment(
+internal fun PeriodBarSegment(
     bar: PeriodBar,
     isFirst: Boolean,
     isLast: Boolean,
     color: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
+    tag: String = UiTags.CALENDAR_MONTH_PERIOD_BAR,
 ) {
     val round = 3.dp
     val shape = RoundedCornerShape(
@@ -459,7 +460,7 @@ private fun PeriodBarSegment(
             .clip(shape)
             .background(color.copy(alpha = 0.22f), shape)
             .border(1.dp, color.copy(alpha = 0.6f), shape)
-            .testTag(UiTags.CALENDAR_MONTH_PERIOD_BAR)
+            .testTag(tag)
             .clickable { onClick() }
             .padding(horizontal = 2.dp),
         contentAlignment = Alignment.CenterStart,

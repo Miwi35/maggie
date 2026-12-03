@@ -128,7 +128,38 @@ fun WeekTimelineView(
             }
         }
 
-        PeriodChips(periodsOnDays(periods, days), agendas, days.first(), onPeriodClick, Modifier.padding(start = HOUR_LABEL_WIDTH))
+        // Period bars, one lane each, on the columns of their days (same calculation and look as the Month view)
+        val periodBars = remember(periods, monday) { monthPeriodBars(periods, monday) }
+        val barFallback = MaterialTheme.colorScheme.primary
+        for (lane in 0..(periodBars.maxOfOrNull { it.lane } ?: -1)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = HOUR_LABEL_WIDTH)
+                    .height(PERIOD_BAR_HEIGHT),
+            ) {
+                var currentCol = 0
+                for (bar in periodBars.filter { it.lane == lane }.sortedBy { it.startCol }) {
+                    if (bar.startCol > currentCol) {
+                        Spacer(modifier = Modifier.weight((bar.startCol - currentCol).toFloat()))
+                    }
+                    Box(modifier = Modifier.weight(bar.span.toFloat())) {
+                        PeriodBarSegment(
+                            bar = bar,
+                            isFirst = true,
+                            isLast = true,
+                            color = periodColor(bar.period, agendas, barFallback),
+                            onClick = { onPeriodClick(bar.period) },
+                            tag = UiTags.CALENDAR_WEEK_PERIOD_BAR,
+                        )
+                    }
+                    currentCol = bar.startCol + bar.span
+                }
+                if (currentCol < days.size) {
+                    Spacer(modifier = Modifier.weight((days.size - currentCol).toFloat()))
+                }
+            }
+        }
 
         // Spanning events section (all-day + multi-day)
         if (spanSlots.isNotEmpty()) {
