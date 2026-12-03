@@ -314,6 +314,16 @@ export class ChatPanel {
     return this.panel.getByTestId('approval-card')
   }
 
+  /** The activity line of a work in progress whose text contains `text` (MAG-1091). */
+  workLine(text: string): Locator {
+    return this.panel.getByTestId('work-line').filter({ hasText: text })
+  }
+
+  /** « Arrêter » on a work's activity line. */
+  get workLineStop(): Locator {
+    return this.panel.getByTestId('work-line-stop')
+  }
+
   /** The validation card whose readable summary contains `text` — in practice the title of the object it aims at. */
   approvalCard(text: string): Locator {
     return this.approvalCards.filter({ hasText: text })

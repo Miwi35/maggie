@@ -239,7 +239,7 @@ areas:
     - agent/**
     - admin/src/components/{chat,mind}/**
     # The chat's dictation in the admin records and transcribes through these.
-    - admin/src/hooks/{useAgUiStream,agentFeed,agentTopics,useVoiceRecorder,useTranscription}.ts
+    - admin/src/hooks/{useAgUiStream,agentFeed,agentTopics,useVoiceRecorder,useTranscription,useWorks}.ts
     - admin/src/screenContext.ts
     - mobile/app/src/main/java/com/maggie/app/ui/screens/{chat,contexts}/**
     - mobile/app/src/main/java/com/maggie/app/ui/components/{ApprovalCard,ChatBottomBar,ChatMessageList,ChatSheet,ContextListSheet,MessageBubble,MindTab}.kt
@@ -455,6 +455,7 @@ web:
     areas: [chat, realtime, interruptions]
     paths:
       - 'agent/app/background/work_runner.py'
+      - 'admin/src/modules/settings/{WorkTab,work,AgentSettings}.ts*'
       - 'agent/app/policy/hold.py'
       - 'agent/fixtures/fake-llm/07t-work-tidy-run.yaml'
       - 'agent/fixtures/fake-llm/07u-work-tidy-open.yaml'
