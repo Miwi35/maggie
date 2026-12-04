@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -10,7 +11,10 @@ vi.mock('react-admin', () => ({
 }))
 
 vi.mock('react-router-dom', () => ({
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useSearchParams: () => {
+    const [params, setParams] = useState(new URLSearchParams())
+    return [params, (next: Record<string, string>) => setParams(new URLSearchParams(next))]
+  },
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}

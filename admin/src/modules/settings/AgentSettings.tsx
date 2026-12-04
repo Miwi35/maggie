@@ -181,13 +181,9 @@ export const AgentSettings = () => {
   const [addingSkill, setAddingSkill] = useState(false)
   const [editDialog, setEditDialog] = useState<SkillForm | null>(null)
   const [savingSkill, setSavingSkill] = useState(false)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
-  const [tab, setTab] = useState<TabKey>(TABS.some((t) => t.key === requestedTab) ? (requestedTab as TabKey) : 'personnalite')
-
-  useEffect(() => {
-    if (TABS.some((t) => t.key === requestedTab)) setTab(requestedTab as TabKey)
-  }, [requestedTab])
+  const tab: TabKey = TABS.some((t) => t.key === requestedTab) ? (requestedTab as TabKey) : 'personnalite'
 
   const loadProactions = useCallback(async () => {
     try {
@@ -509,7 +505,7 @@ export const AgentSettings = () => {
     <Box maxWidth={tab === 'memoire' ? 1400 : 900} mx="auto" mt={2}>
       <AgentRendezvousCards preferences={preferences} updatePreference={updatePreference} />
       <Card>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs value={tab} onChange={(_, v) => setSearchParams({ tab: v })} sx={{ borderBottom: 1, borderColor: 'divider' }}>
           {TABS.map((t) => (
             <Tab key={t.key} value={t.key} label={t.label} />
           ))}
