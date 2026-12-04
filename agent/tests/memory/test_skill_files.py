@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.db.memory_index_repository import memory_outbox_repo
 from app.db.rule_version_model import RuleVersion
+from app.db.turn_review_model import TurnReview
 from app.db.skill_model import Skill
 from app.db.skill_repository import skill_repo
 from app.api.e2e_routes import setup_e2e
@@ -51,6 +52,7 @@ def skills(memory_db, tmp_path):
 
     Skill.__table__.create(memory_db.kw["bind"])
     RuleVersion.__table__.create(memory_db.kw["bind"])
+    TurnReview.__table__.create(memory_db.kw["bind"])
 
     def open_session():
         return _SyncSessionAsAsync(memory_db())
