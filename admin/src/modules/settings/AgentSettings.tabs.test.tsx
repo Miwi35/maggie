@@ -1,13 +1,14 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { AgentSettings } from './AgentSettings'
 
 let query = ''
+const setSearchParams = vi.fn()
 
 const notify = vi.fn()
 vi.mock('react-admin', () => ({ useNotify: () => notify }))
 vi.mock('react-router-dom', () => ({
-  useSearchParams: () => [new URLSearchParams(query), vi.fn()],
+  useSearchParams: () => [new URLSearchParams(query), setSearchParams],
 }))
 vi.mock('./ActivityJournal', () => ({
   ActivityJournal: ({ focusTurn }: { focusTurn?: string }) => <div data-testid="journal">{focusTurn ?? 'no turn'}</div>,
@@ -24,6 +25,7 @@ vi.stubGlobal('EventSource', SilentEventSource)
 describe('AgentSettings — tabs', () => {
   beforeEach(() => {
     query = ''
+    setSearchParams.mockClear()
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([]))))
   })
 
@@ -55,6 +57,13 @@ describe('AgentSettings — tabs', () => {
     rerender(<AgentSettings />)
     expect(await screen.findByRole('tab', { name: 'Travaux', selected: true })).toBeInTheDocument()
     expect(screen.getByTestId('work-tab')).toBeInTheDocument()
+  })
+
+  test('clicking a tab writes ?tab= so the work line can reopen Travaux', async () => {
+    query = 'tab=travaux'
+    render(<AgentSettings />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Consignes' }))
+    expect(setSearchParams).toHaveBeenCalledWith({ tab: 'consignes' })
   })
 
   test('?tab=travaux opens the Travaux tab', async () => {
