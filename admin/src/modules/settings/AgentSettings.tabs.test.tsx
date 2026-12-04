@@ -47,6 +47,16 @@ describe('AgentSettings — tabs', () => {
     expect(await screen.findByRole('tab', { name: 'Consignes' })).toBeInTheDocument()
   })
 
+  test('a ?tab= change while mounted switches the tab', async () => {
+    query = 'tab=consignes'
+    const { rerender } = render(<AgentSettings />)
+    expect(await screen.findByRole('tab', { name: 'Consignes', selected: true })).toBeInTheDocument()
+    query = 'tab=travaux'
+    rerender(<AgentSettings />)
+    expect(await screen.findByRole('tab', { name: 'Travaux', selected: true })).toBeInTheDocument()
+    expect(screen.getByTestId('work-tab')).toBeInTheDocument()
+  })
+
   test('?tab=travaux opens the Travaux tab', async () => {
     query = 'tab=travaux'
     render(<AgentSettings />)

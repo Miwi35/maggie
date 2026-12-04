@@ -185,6 +185,10 @@ export const AgentSettings = () => {
   const requestedTab = searchParams.get('tab')
   const [tab, setTab] = useState<TabKey>(TABS.some((t) => t.key === requestedTab) ? (requestedTab as TabKey) : 'personnalite')
 
+  useEffect(() => {
+    if (TABS.some((t) => t.key === requestedTab)) setTab(requestedTab as TabKey)
+  }, [requestedTab])
+
   const loadProactions = useCallback(async () => {
     try {
       setProactions(await fetchProactions())
