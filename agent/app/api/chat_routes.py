@@ -95,7 +95,7 @@ def _forget_chat(flight: tuple[str, str], task: asyncio.Task) -> None:
         task.exception()
 
 
-async def _store_reply(user_id: str, result: dict):
+async def _store_reply(user_id: str, result: dict, *, message_id: str | None = None):
     # Both halves in the thread the question was routed into (MAG-13), and the thread
     # re-summarized — the same two sinks as `POST /agent/proaction` below. Before this,
     # nothing on this path was ever tagged: the exchange existed outside every thread, so
@@ -110,6 +110,7 @@ async def _store_reply(user_id: str, result: dict):
         # than making them again (MAG-211).
         blocks=result.get("blocks"),
         ui_blocks=result.get("ui_blocks"),
+        message_id=message_id,
     )
     # Not on a turn the model never answered: the summary would be a second call, as
     # doomed as the first, with the user still waiting on this request — and it would read
@@ -134,7 +135,8 @@ async def _answer_chat(request: ChatRequest, user_id: str, said: str, screen: st
         in_car=request.in_car,
     )
 
-    assistant_msg = await _store_reply(user_id, result)
+    # The id a work opened by this turn points at (`Work.answer_message_id`), as on the stream (MAG-1100).
+    assistant_msg = await _store_reply(user_id, result, message_id=answer_message_id(user_msg.id))
 
     return ChatResponse(
         response=result["response"],
