@@ -8,6 +8,8 @@ export interface SentryEnv {
   VITE_SENTRY_ENVIRONMENT?: string
 }
 
+const EXTENSION_URL = /^(chrome|moz|safari-web)-extension:\/\//
+
 export function initSentry(env: SentryEnv = import.meta.env): boolean {
   const dsn = env.VITE_SENTRY_DSN?.trim()
   if (!dsn) return false
@@ -29,7 +31,12 @@ export function initSentry(env: SentryEnv = import.meta.env): boolean {
     // global handlers for uncaught errors and unhandled promise rejections.
     tracesSampleRate: 0,
     // Browser extensions (MetaMask, ...) inject scripts and throw in our page: not our bugs.
-    denyUrls: [/^(chrome|moz|safari-web)-extension:\/\//],
+    denyUrls: [EXTENSION_URL],
+    // The extension may sit mid-stack (it wraps window.fetch) while the top frame is Sentry's own wrapper.
+    beforeSend: (event) =>
+      event.exception?.values?.some((v) => v.stacktrace?.frames?.some((f) => EXTENSION_URL.test(f.filename ?? '')))
+        ? null
+        : event,
     // The Linear bridge files each problem by the component that raised it.
     initialScope: { tags: { component: 'admin' } },
   })

@@ -47,6 +47,24 @@ describe('initSentry', () => {
     expect(denied('https://maggie.meven.fr/assets/index-abc.js')).toBe(false)
   })
 
+  it('drops an error whose stack crosses a browser extension, whatever the top frame', () => {
+    initSentry({ VITE_SENTRY_DSN: 'https://key@glitchtip.meven.fr/3' })
+
+    const options = vi.mocked(Sentry.init).mock.calls[0][0]!
+    const event = (urls: string[]) =>
+      ({ exception: { values: [{ type: 'TypeError', stacktrace: { frames: urls.map((filename) => ({ filename })) } }] } }) as never
+    const send = (urls: string[]) => options.beforeSend!(event(urls), {})
+
+    expect(
+      send([
+        '/admin/assets/index-BKlOQI6u.js',
+        'chrome-extension://jlgkpaicikihijadgifklkbpdajbkhjo/js/eventPriority.js',
+        '/admin/assets/vendor-sentry-B0lJYPjw.js',
+      ]),
+    ).toBeNull()
+    expect(send(['/admin/assets/App-BPaXBxbO.js'])).not.toBeNull()
+  })
+
   it('keeps an explicit environment', () => {
     initSentry({ VITE_SENTRY_DSN: 'https://key@glitchtip.meven.fr/3', VITE_SENTRY_ENVIRONMENT: 'staging' })
 
