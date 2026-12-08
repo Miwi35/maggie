@@ -75,4 +75,5 @@ ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
     CMD curl -f http://localhost:8001/agent/docs || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2"]
+# Turn, in-flight /chat and work state lives in the process (MAG-1097): a single worker.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
