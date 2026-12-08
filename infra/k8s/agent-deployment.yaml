@@ -57,7 +57,7 @@ spec:
             limits:
               # 1 Gi since 13 Oct. (MAG-444): two uvicorn workers already used ~380 Mi, and the memory
               # folder's sync, one loop per worker, took them past 512 Mi at its first pass (OOMKilled).
-              # Back to 512 Mi once a single sync loop runs per pod.
+              # The agent now runs a single worker (MAG-1097); lowering the limit is a separate topic.
               memory: 1Gi
               cpu: 1000m
       volumes:
