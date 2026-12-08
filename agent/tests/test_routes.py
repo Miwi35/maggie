@@ -7,6 +7,7 @@ import pytest
 from app.container import container
 from tests.prompt_helpers import stub_system_prompt
 from app.db.models import Message
+from app.llm.streaming import answer_message_id
 from app.db.pending_action_model import PendingAction, PendingActionStatus
 
 SCREENSHOT = "/9j/4AAQSkZJRgABAQ=="
@@ -72,11 +73,36 @@ class TestRoutes:
 
         assert response.status_code == 200
         mock_msg_repo.create.assert_awaited_with(
-            user_id="test-user", role="assistant", content="C'est noté.", context_id="ctx-1", blocks=None, ui_blocks=None
+            user_id="test-user",
+            role="assistant",
+            content="C'est noté.",
+            context_id="ctx-1",
+            blocks=None,
+            ui_blocks=None,
+            message_id=answer_message_id("msg-1"),
         )
         # And the thread is re-summarized, so the reply to it is routed against a summary
         # that knows about this exchange — what `POST /agent/proaction` already does.
         mock_summarizer.maybe_summarize.assert_awaited_once_with("ctx-1")
+
+    @patch("app.api.chat_routes.context_summarizer")
+    @patch("app.api.chat_routes.message_service")
+    @patch.object(container, "llm_gateway")
+    def test_chat_answer_is_stored_under_the_answer_id_of_the_message(
+        self, mock_gateway, mock_msg_repo, mock_summarizer, authed_client
+    ):
+        """A work opened by this turn points at `answer_message_id(message)` (MAG-1100)."""
+        mock_gateway.chat = AsyncMock(return_value={"response": "Je m'en occupe.", "tool_calls": []})
+        mock_msg_repo.create = AsyncMock(
+            return_value=Message(id="msg-42", user_id="test-user", role="user", content="Surveille")
+        )
+        mock_summarizer.maybe_summarize = AsyncMock(return_value=None)
+
+        assert authed_client.post("/chat", json={"message": "Surveille"}).status_code == 200
+
+        assistant_call = mock_msg_repo.create.await_args_list[-1]
+        assert assistant_call.kwargs["role"] == "assistant"
+        assert assistant_call.kwargs["message_id"] == answer_message_id("msg-42")
 
     @patch("app.api.chat_routes.context_summarizer")
     @patch("app.api.chat_routes.message_service")
@@ -92,7 +118,13 @@ class TestRoutes:
         assert authed_client.post("/chat", json={"message": "Bonjour"}).status_code == 200
 
         mock_msg_repo.create.assert_awaited_with(
-            user_id="test-user", role="assistant", content="C'est noté.", context_id=None, blocks=None, ui_blocks=None
+            user_id="test-user",
+            role="assistant",
+            content="C'est noté.",
+            context_id=None,
+            blocks=None,
+            ui_blocks=None,
+            message_id=answer_message_id("msg-1"),
         )
         mock_summarizer.maybe_summarize.assert_not_awaited()
 
@@ -126,6 +158,7 @@ class TestRoutes:
             context_id="ctx-1",
             blocks=None,
             ui_blocks=None,
+            message_id=answer_message_id("msg-1"),
         )
         mock_summarizer.maybe_summarize.assert_not_awaited()
 

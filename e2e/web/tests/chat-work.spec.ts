@@ -164,6 +164,23 @@ test('a work in progress shows its line in the chat, its row in the settings, an
   await expect(chat.bubbles('Travail arrêté : ce qui était fait reste fait')).toBeVisible()
 })
 
+test('a work opened by POST /agent/chat points at its answer (MAG-1100)', async ({ api }) => {
+  // Given no work, When the request is sent by POST /agent/chat…
+  const response = await api.post('/agent/chat', {
+    data: { message: 'Surveille le remboursement de la mutuelle et préviens-moi quand il arrive.' },
+  })
+  expect(response.ok()).toBe(true)
+  const { messages } = (await response.json()) as { messages: { id: string }[] }
+
+  // Then the active work points at the answer returned.
+  await expect
+    .poll(async () => {
+      const active = (await (await api.get('/agent/work?status=active')).json()) as (Work & { answerMessageId: string })[]
+      return active.find((work) => work.title === 'Remboursement de la mutuelle')?.answerMessageId
+    })
+    .toBe(messages[1].id)
+})
+
 test('Arrêter on the line of a work takes its card away and leaves the stop line (MAG-1091)', async ({ page }) => {
   // Given the work « Tri des vieilles tâches » and its deletion card in the chat…
   await new HomePage(page).open()
