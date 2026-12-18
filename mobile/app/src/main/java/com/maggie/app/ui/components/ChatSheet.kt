@@ -5,6 +5,44 @@ import android.util.DisplayMetrics
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.background
+import android.content.ClipboardManager
+import android.net.Uri
+import android.view.ViewTreeObserver
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.maggie.app.photo.PhotoEncoder
+import com.maggie.app.photo.PhotoFiles
+import com.maggie.app.photo.copiedImageAt
+import com.maggie.app.photo.copiedImagePreview
+import com.maggie.app.photo.copiedImageUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.OutlinedIconButton
@@ -43,7 +81,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -71,8 +108,6 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -344,7 +379,7 @@ private fun ChatHistory(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    ChatMessageList(
+    ProvidePhotoLoader(viewModel::loadPhoto) { ChatMessageList(
         displayItems = uiState.displayItems,
         listState = listState,
         isLoadingHistory = uiState.isLoadingHistory,
@@ -371,7 +406,7 @@ private fun ChatHistory(
         onOpenBilan = onOpenBilan,
         onOpenWork = onOpenWork,
         onStopWork = viewModel::stopWork,
-    )
+    ) }
 
     // Keyed on the answer: a new thumb down opens an empty field.
     uiState.commentingMessageId?.let { id ->
@@ -459,6 +494,7 @@ private fun ChatHeader(onClose: (() -> Unit)?, onThreads: () -> Unit, showsIdent
 
 /**
  * @param leading what sits left of the field — the panel puts the mic there.
+ * @param placeholder what the empty field says.
  * @param inActivityWindow the sheet is a dialog, which the keyboard does not resize, so its
  * row lifts itself by the keyboard's height. The panel is in the activity's own window,
  * which the system may shrink above the keyboard (lifting it by the whole inset pushed the
@@ -466,24 +502,69 @@ private fun ChatHeader(onClose: (() -> Unit)?, onThreads: () -> Unit, showsIdent
  * edge (MAG-532: the short reply stayed under the keyboard). So the panel lifts its row by
  * what the keyboard still covers of it, measured on the screen: nothing when the window was
  * shrunk, the whole keyboard when it was not.
+ *
+ * The photos (MAG-1103) are joined from the « + » menu (camera or library), from the pill that
+ * offers a recently copied image, and from a paste — long press or the keyboard — into the field.
  */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatInputRow(
+internal fun ChatInputRow(
     viewModel: ChatViewModel,
     isSending: Boolean,
     focusRequester: FocusRequester? = null,
     inActivityWindow: Boolean = false,
+    placeholder: String = "Écrire à Maggie…",
+    initialText: String = "",
     leading: @Composable () -> Unit = {},
 ) {
-    var input by remember { mutableStateOf(TextFieldValue("")) }
+    val draft = rememberTextFieldState()
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     // « Arrêter » and « Modifier » bring a question back: the cursor goes after its last word.
     LaunchedEffect(uiState.inputToRestore) {
         val text = uiState.inputToRestore ?: return@LaunchedEffect
-        input = TextFieldValue(text, TextRange(text.length))
+        draft.setTextAndPlaceCursorAtEnd(text)
         viewModel.consumeInputToRestore()
         focusRequester?.requestFocus()
+    }
+
+    LaunchedEffect(initialText) {
+        if (initialText.isNotEmpty()) draft.setTextAndPlaceCursorAtEnd(initialText)
+    }
+
+    LaunchedEffect(draft) {
+        snapshotFlow { draft.text.toString() }.drop(1).collect { viewModel.onInputChanged(it) }
+    }
+
+    val photos = uiState.draftPhotos
+    val remaining = PhotoEncoder.MAX_PHOTOS - photos.size
+
+    // Survives the camera's activity, and the process being recreated behind it.
+    var pendingCamera by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val target = pendingCamera?.let(Uri::parse)
+        pendingCamera = null
+        if (target == null) return@rememberLauncherForActivityResult
+        if (taken) viewModel.addPhotos(listOf(target)) else PhotoFiles.discard(context, target)
+    }
+    val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) viewModel.addPhotos(listOf(uri))
+    }
+    val pickMany = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(PICKER_MAX_ITEMS),
+    ) { uris -> viewModel.addPhotos(uris.take(remaining)) }
+
+    var copiedAt by remember { mutableStateOf<Long?>(null) }
+    CopiedImageWatcher { copiedAt = it }
+    val pillShown = copiedAt?.takeIf { it !in uiState.dismissedCopies && remaining > 0 }
+    val preview by produceState<ImageBitmap?>(null, pillShown) {
+        value = null
+        if (pillShown == null) return@produceState
+        value = withContext(Dispatchers.IO) {
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            copiedImageUri(clipboard)?.let { copiedImagePreview(context, it)?.asImageBitmap() }
+        }
     }
 
     var bottomOnScreen by remember { mutableFloatStateOf(0f) }
@@ -491,7 +572,20 @@ private fun ChatInputRow(
     val keyboardHeight = WindowInsets.ime.getBottom(LocalDensity.current)
     val coveredByKeyboard = if (keyboardHeight == 0) 0 else (bottomOnScreen - (screenHeight - keyboardHeight)).coerceAtLeast(0f).toInt()
 
-    Row(
+    val hasPhotos = photos.isNotEmpty()
+    val canSend = if (hasPhotos) {
+        !uiState.answering && !isSending
+    } else {
+        draft.text.isNotBlank() && (uiState.answering || !isSending)
+    }
+
+    LaunchedEffect(uiState.photoUnreadable) {
+        if (!uiState.photoUnreadable) return@LaunchedEffect
+        delay(UNREADABLE_SHOWN_MS)
+        viewModel.consumePhotoUnreadable()
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { bottomOnScreen = it.positionOnScreen().y + it.size.height }
@@ -501,36 +595,138 @@ private fun ChatInputRow(
                 } else {
                     WindowInsets.ime.union(WindowInsets.navigationBars)
                 },
-            )
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            ),
     ) {
-        leading()
+        if (pillShown != null) {
+            CopiedImagePill(
+                preview = preview,
+                onPaste = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    val copy = copiedImageUri(clipboard)?.let { PhotoFiles.copy(context, it) }
+                    viewModel.dismissCopiedImage(pillShown)
+                    if (copy != null) viewModel.addPhotos(listOf(copy)) else viewModel.reportPhotoUnreadable()
+                },
+                onDismiss = { viewModel.dismissCopiedImage(pillShown) },
+            )
+        }
+        PhotoThumbnails(photos, onRemove = viewModel::removePhoto)
+        if (uiState.photoUnreadable) {
+            Text(
+                "Cette image n'a pas pu être ouverte.",
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading()
 
-        OutlinedTextField(
-            value = input,
-            onValueChange = {
-                input = it
-                viewModel.onInputChanged(it.text)
-            },
-            modifier = Modifier
-                .weight(1f)
-                .testTag(UiTags.CHAT_INPUT)
-                .let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
-            placeholder = { Text("Écrire à Maggie…") },
-            singleLine = true,
-            shape = CircleShape,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        ChatSendButtons(
-            answering = uiState.answering,
-            canSend = input.text.isNotBlank() && (uiState.answering || !isSending),
-            onStop = viewModel::stop,
-            onSend = {
-                viewModel.sendMessage(input.text)
-                input = TextFieldValue("")
-            },
-        )
+            AddPhotoButton(
+                enabled = remaining > 0,
+                onCamera = {
+                    val target = PhotoFiles.newUri(context)
+                    pendingCamera = target.toString()
+                    camera.launch(target)
+                },
+                onLibrary = {
+                    val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    if (remaining == 1) pickOne.launch(request) else pickMany.launch(request)
+                },
+            )
+
+            val interaction = remember { MutableInteractionSource() }
+            BasicTextField(
+                state = draft,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag(UiTags.CHAT_INPUT)
+                    .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
+                    .contentReceiver(
+                        ReceiveContentListener { content ->
+                            if (!content.hasMediaType(MediaType.Image)) return@ReceiveContentListener content
+                            val copies = mutableListOf<Uri>()
+                            var unreadable = false
+                            val rest = content.consume { item ->
+                                val uri = item.uri ?: return@consume false
+                                val copy = PhotoFiles.copy(context, uri)
+                                if (copy != null) copies += copy else unreadable = true
+                                true
+                            }
+                            if (copies.isNotEmpty()) viewModel.addPhotos(copies)
+                            if (unreadable) viewModel.reportPhotoUnreadable()
+                            rest
+                        },
+                    ),
+                textStyle = LocalTextStyle.current.merge(TextStyle(color = MaterialTheme.colorScheme.onSurface)),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                interactionSource = interaction,
+                decorator = { inner ->
+                    OutlinedTextFieldDefaults.DecorationBox(
+                        value = draft.text.toString(),
+                        innerTextField = inner,
+                        enabled = true,
+                        singleLine = true,
+                        visualTransformation = VisualTransformation.None,
+                        interactionSource = interaction,
+                        placeholder = { Text(placeholder) },
+                        container = {
+                            OutlinedTextFieldDefaults.Container(
+                                enabled = true,
+                                isError = false,
+                                interactionSource = interaction,
+                                shape = CircleShape,
+                            )
+                        },
+                    )
+                },
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            ChatSendButtons(
+                answering = uiState.answering,
+                canSend = canSend,
+                onStop = viewModel::stop,
+                onSend = {
+                    viewModel.sendMessage(draft.text.toString())
+                    draft.clearText()
+                },
+            )
+        }
+    }
+}
+
+private const val PICKER_MAX_ITEMS = PhotoEncoder.MAX_PHOTOS
+private const val UNREADABLE_SHOWN_MS = 4_000L
+
+/**
+ * Tells [onChange] when the image in the clipboard was copied (`null`: none, or too old): when the
+ * chat opens, when the app comes back, and when the clipboard changes while it is open.
+ */
+@Composable
+private fun CopiedImageWatcher(onChange: (Long?) -> Unit) {
+    val context = LocalContext.current
+    val clipboard = remember { context.getSystemService(ClipboardManager::class.java) }
+    val current by rememberUpdatedState(onChange)
+    val refresh = { current(copiedImageAt(clipboard, System.currentTimeMillis())) }
+
+    LaunchedEffect(Unit) { refresh() }
+    LifecycleResumeEffect(Unit) {
+        refresh()
+        onPauseOrDispose {}
+    }
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val listener = ViewTreeObserver.OnWindowFocusChangeListener { if (it) refresh() }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        onDispose { view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+    }
+    DisposableEffect(clipboard) {
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { refresh() }
+        clipboard.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard.removePrimaryClipChangedListener(listener) }
     }
 }
 

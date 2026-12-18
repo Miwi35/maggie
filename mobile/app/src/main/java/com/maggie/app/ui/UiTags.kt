@@ -212,6 +212,15 @@ object UiTags {
     /** The send button while Maggie answers: it stops her and brings the question back to the input (MAG-320). */
     const val CHAT_STOP = "chat_stop"
 
+    /** The photos of the chat (MAG-1103): « + » and its menu, the draft thumbnails, the paste pill, a photo of a bubble and the full-screen view. */
+    const val CHAT_ADD_PHOTO = "chat_add_photo"
+    const val CHAT_PHOTO_CAMERA = "chat_photo_camera"
+    const val CHAT_PHOTO_LIBRARY = "chat_photo_library"
+    const val CHAT_PHOTO_DRAFT = "chat_photo_draft"
+    const val CHAT_PASTE_IMAGE = "chat_paste_image"
+    const val CHAT_PHOTO = "chat_photo"
+    const val CHAT_PHOTO_VIEWER = "chat_photo_viewer"
+
     /** « ✓ Pris en compte » under a message sent while Maggie answered and that joined her turn (MAG-1089). */
     const val CHAT_JOINED = "chat_joined"
 

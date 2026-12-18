@@ -16,6 +16,7 @@ import com.maggie.app.data.model.ChatMessage
 import com.maggie.app.data.model.ChatUnread
 import com.maggie.app.data.model.MessageFeedback
 import com.maggie.app.data.model.PendingApproval
+import com.maggie.app.data.model.PhotoAttachment
 import com.maggie.app.data.model.Work
 import com.maggie.app.data.model.QuestionBlock
 import com.maggie.app.data.model.Task
@@ -393,6 +394,7 @@ class ChatViewModel(
                 content = text,
                 createdAt = java.time.Instant.now().toString(),
                 hasImage = image != null,
+                photos = photos.indices.map { PhotoAttachment(it) }.takeIf { it.isNotEmpty() },
             )
             val photoId = userMessage.id
             val anchor = _uiState.value.messages.lastOrNull { !it.id.startsWith(PENDING_PREFIX) }?.createdAt
@@ -768,6 +770,10 @@ class ChatViewModel(
 
     fun removePhoto(id: String) {
         _uiState.value = _uiState.value.copy(draftPhotos = _uiState.value.draftPhotos.filterNot { it.id == id })
+    }
+
+    fun reportPhotoUnreadable() {
+        _uiState.value = _uiState.value.copy(photoUnreadable = true)
     }
 
     fun consumePhotoUnreadable() {

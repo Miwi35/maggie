@@ -196,6 +196,11 @@ fun MessageBubble(
                             ScreenshotThumbnail(thumbnail)
                             Spacer(modifier = Modifier.height(8.dp))
                         }
+                        val photos = message.photos
+                        if (isUser && photos != null) {
+                            BubblePhotos(message.id, photos)
+                            if (!message.content.isNullOrEmpty()) Spacer(modifier = Modifier.height(8.dp))
+                        }
                         val audio = message.audio
                         val playback = rememberVoicePlayback()
                         val linkColor = MaterialTheme.colorScheme.primary
