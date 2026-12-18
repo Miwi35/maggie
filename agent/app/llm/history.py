@@ -34,6 +34,10 @@ The prompt cache is untouched by any of this: the cached prefix is the tools and
 stable system block (`app.llm.prompt_cache`), and the conversation has never been part of
 it. Replaying blocks makes a call bigger, never less cacheable.
 
+Since MAG-1102 a message may carry photos, kept in the bucket (`app.llm.photos`): the model sees the
+[MAX_PHOTOS] most recent of the conversation again, the message's own first, as image blocks in front of
+its text; any other reads as [PHOTO_GONE].
+
 Nothing here raises. A database that will not answer costs the model the conversation; it
 must not cost the user the answer.
 """
@@ -47,7 +51,8 @@ from app.config import settings
 from app.db.context_repository import context_repo
 from app.db.message_repository import message_repo
 from app.db.models import DECISION_ROLE, NOTHING_SAID, TURN_EXPIRED, TURN_RUNNING, Message
-from app.llm.image import GONE_MARKER, ChatImage, with_image
+from app.llm.image import GONE_MARKER, MAX_PHOTOS, PHOTO_GONE, PHOTO_ONLY, ChatImage, with_image
+from app.llm.photos import load_photos
 from app.llm.screen_context import attach
 from app.llm.tool_blocks import model_turns, replay
 from app.personality.engine import TZ_PARIS, french_date
@@ -159,6 +164,7 @@ async def build_history(
     screen_context: str | None = None,
     tz: ZoneInfo | None = None,
     image: ChatImage | None = None,
+    images: list[ChatImage] | None = None,
     carried_over: str | None = None,
     open_threads: list | None = None,
 ) -> list[dict]:
@@ -195,6 +201,10 @@ async def build_history(
     turn, last of all: the merges above concatenate strings, and an image turn is a list.
     It is not stored, so an earlier turn that had one reads as [GONE_MARKER] instead.
 
+    `images` are the photos of the message being answered (MAG-1102), from the request: the
+    model sees them even when the bucket would not keep them. Those of the earlier messages
+    come back from the bucket, the [MAX_PHOTOS] most recent at most.
+
     `carried_over` is what the turn this message replaces had already done (MAG-320). That turn
     is gone from the conversation, so its actions are told on the message that replaces it, and
     on that one only.
@@ -219,13 +229,18 @@ async def build_history(
         except Exception as exc:
             logger.warning(f"Could not name the threads the history borrows from: {exc}")
 
-    turns = _turns(rows, context_id, labels, current_message_id, screen_context, tz or TZ_PARIS, carried_over)
+    images = images or []
+    turns = _turns(
+        rows, context_id, labels, current_message_id, screen_context, tz or TZ_PARIS, carried_over, len(images)
+    )
     if pending_message:
         _append_user(turns, _dated_today(rows, pending_message, tz or TZ_PARIS))
     # The floor under a history that would not load is then the whole conversation, so the
     # screen has to come with it: without this the one turn the model gets is blind.
     if not turns and fallback_message:
         _append_user(turns, attach(fallback_message, screen_context))
+    # Before the screenshot: it goes in front of everything on the last turn, photos included.
+    turns = await _with_photos(turns, rows, current_message_id, images)
     if image and turns and turns[-1]["role"] == "user":
         turns[-1]["content"] = with_image(turns[-1]["content"], image)
 
@@ -303,6 +318,7 @@ def _turns(
     screen_context: str | None = None,
     tz: ZoneInfo = TZ_PARIS,
     carried_over: str | None = None,
+    current_photos: int = 0,
 ) -> list[dict]:
     """The rows as Anthropic turns: dated, labelled, replayed, merged, and starting on the user."""
     # A turn taken up again after a restart may have been overtaken: the user retyped the
@@ -320,13 +336,14 @@ def _turns(
         if row.role == DECISION_ROLE:
             _append_decision(turns, row, context_id, labels, current_message_id, today, tz)
             continue
-        if row.role not in ("user", "assistant") or not row.content:
+        # A message of photos alone has no text, and is a turn all the same (MAG-1102).
+        if row.role not in ("user", "assistant") or (not row.content and row.photos is None):
             continue
         if _is_orphan(row, current_message_id):
             continue
 
         is_current = current_message_id is not None and str(row.id) == str(current_message_id)
-        content = _spoken(row)
+        content = _spoken(row) or PHOTO_ONLY
         # The picture is gone after its turn (MAG-214). Unmarked, the question that came
         # with it — « c'est quoi ce produit ? » — reads as a question about nothing.
         if row.has_image and not is_current:
@@ -351,6 +368,9 @@ def _turns(
             ):
                 content = _day_marker(day, today) + content
             announced = day
+        # Last, so the photos come before every word of the message: marks here, image blocks in `_with_photos`.
+        # The content stays a string meanwhile, and the merges below stay what they were.
+        content = _photo_marks(row, is_current, current_photos) + content
 
         # What this turn's tools said, before the text it led to (MAG-211). Whole or not at
         # all: `replay` returns nothing for blocks it cannot vouch for, and the message is
@@ -379,6 +399,112 @@ def _turns(
         turns.pop(0)
 
     return turns
+
+
+_PHOTO_MARK = re.compile(r"\[photo [^\s\]:]+:\d+\]")
+
+
+def _photo_mark(message_id: object, index: int) -> str:
+    return f"[photo {message_id}:{index}]"
+
+
+def _photo_count(row: Message, is_current: bool, current_photos: int) -> int:
+    """How many photos the message shows: the request's on the message being answered, else those kept."""
+    if is_current and current_photos:
+        return current_photos
+    return len(row.photos or [])
+
+
+def _photo_marks(row: Message, is_current: bool, current_photos: int) -> str:
+    """Where the message's photos go, one mark each; [PHOTO_GONE] once they are not kept any more (MAG-1102)."""
+    count = _photo_count(row, is_current, current_photos)
+    if count:
+        return "".join(_photo_mark(row.id, index) for index in range(count))
+    if row.photos is not None:
+        return f"{PHOTO_GONE} "
+    return ""
+
+
+async def _with_photos(
+    turns: list[dict], rows: list[Message], current_message_id: str | None, images: list[ChatImage]
+) -> list[dict]:
+    """The photo marks of `_turns` as image blocks: the [MAX_PHOTOS] latest, the others [PHOTO_GONE] (MAG-1102).
+
+    Only a mark `_turns` put there is one: the same words typed by the user are text. The
+    message being answered comes first — its photos from the request, or from the bucket for a
+    turn taken up again — then the others, newest first.
+    """
+    current = str(current_message_id) if current_message_id is not None else None
+    by_id = {str(row.id): row for row in rows}
+    known: dict[str, tuple[str, int]] = {}
+    for row in rows:
+        is_current = current is not None and str(row.id) == current
+        for index in range(_photo_count(row, is_current, len(images))):
+            known[_photo_mark(row.id, index)] = (str(row.id), index)
+
+    shown = [
+        known[mark]
+        for turn in turns
+        if isinstance(turn["content"], str)
+        for mark in _PHOTO_MARK.findall(turn["content"])
+        if mark in known
+    ]
+    mine = [key for key in shown if key[0] == current]
+    wanted = (mine + [key for key in reversed(shown) if key[0] != current])[:MAX_PHOTOS]
+
+    loaded: dict[tuple[str, int], ChatImage] = {}
+    from_bucket: list[tuple[Message, int]] = []
+    for message_id, index in wanted:
+        if message_id == current and index < len(images):
+            loaded[(message_id, index)] = images[index]
+        else:
+            from_bucket.append((by_id[message_id], index))
+    if from_bucket:
+        try:
+            loaded.update(await load_photos(from_bucket))
+        except Exception as exc:
+            # Logged and swallowed, like the rest of the history: the photos are lost to this turn, not the answer.
+            logger.warning(f"Could not read the photos of the conversation back: {exc}")
+
+    # The message being answered is not in the history (a database that would not answer): its photos go on
+    # the last turn all the same — it is the fallback message.
+    orphaned = images and not any(key[0] == current for key in shown)
+    if orphaned and turns and turns[-1]["role"] == "user" and isinstance(turns[-1]["content"], str):
+        text = turns[-1]["content"]
+        turns[-1]["content"] = [*(photo.block() for photo in images), {"type": "text", "text": text}]
+
+    for turn in turns:
+        if isinstance(turn["content"], str) and any(mark in known for mark in _PHOTO_MARK.findall(turn["content"])):
+            turn["content"] = _photo_blocks(turn["content"], known, loaded)
+    return turns
+
+
+def _photo_blocks(
+    content: str, known: dict[str, tuple[str, int]], loaded: dict[tuple[str, int], ChatImage]
+) -> str | list[dict]:
+    """A turn's text with its marks made image blocks, in order; still a string when none of them is shown."""
+    blocks: list[dict] = []
+    text = ""
+    position = 0
+    for match in _PHOTO_MARK.finditer(content):
+        text += content[position : match.start()]
+        position = match.end()
+        key = known.get(match.group())
+        if key is None:
+            text += match.group()
+        elif key in loaded:
+            if text.strip():
+                blocks.append({"type": "text", "text": text.strip()})
+            text = ""
+            blocks.append(loaded[key].block())
+        else:
+            text += f"{PHOTO_GONE} "
+    text += content[position:]
+    if not blocks:
+        return text
+    if text.strip():
+        blocks.append({"type": "text", "text": text.strip()})
+    return blocks
 
 
 def _append_decision(

@@ -220,3 +220,13 @@ class TestMaybeSummarize:
     async def test_without_a_model_nothing_happens(self, summarizer):
         summarizer.it.client = None
         assert await summarizer.it.maybe_summarize("ctx-1") is None
+
+
+def test_a_message_of_photos_alone_reads_as_one_in_the_transcript():
+    """MAG-1102: an empty line would read as nothing said."""
+    from app.llm.context_summary import _transcript
+
+    photos = SimpleNamespace(role="user", content="", photos=[{"type": "image/jpeg"}])
+    plain = SimpleNamespace(role="assistant", content="Ce ticket fait 14,50 €.")
+
+    assert _transcript([photos, plain]) == "Utilisateur : [photo envoyée sans texte]\nMaggie : Ce ticket fait 14,50 €."

@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from app.error_tracking import capture_error
+from app.llm.image import PHOTO_ONLY
 from app.memory import carte as carte_mod
 from app.memory import paths
 from app.memory.carte import Carte
@@ -65,7 +66,9 @@ def _tool_names(blocks: Any) -> list[str]:
 def render_message(msg: Any, tz: ZoneInfo) -> str:
     when = _as_local(msg.created_at, tz)
     role = ROLE_NAMES.get(msg.role, msg.role)
-    lines = [f"## {when:%Y-%m-%d %Hh%M} — {role}", anchor(msg.id), "", msg.content.strip()]
+    # A message of photos alone says so (MAG-1102); the photos themselves stay in their own folder of the bucket.
+    content = msg.content.strip() or (PHOTO_ONLY if getattr(msg, "photos", None) is not None else "")
+    lines = [f"## {when:%Y-%m-%d %Hh%M} — {role}", anchor(msg.id), "", content]
     tools = _tool_names(getattr(msg, "blocks", None))
     if tools:
         lines += ["", f"_Outils appelés : {', '.join(tools)}_"]

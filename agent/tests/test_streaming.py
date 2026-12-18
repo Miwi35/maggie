@@ -393,6 +393,7 @@ class TestSummaryTrigger:
             "current_message_id": "msg-1",
             "screen_context": None,
             "image": None,
+            "images": None,
             "carried_over": None,
             "open_threads": [],
         }
