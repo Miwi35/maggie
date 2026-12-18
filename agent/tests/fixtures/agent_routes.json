@@ -127,6 +127,11 @@
     ],
     [
       "GET",
+      "/messages/{message_id}/photos/{index}",
+      null
+    ],
+    [
+      "GET",
       "/metrics",
       null
     ],
@@ -364,6 +369,7 @@
     "/messages/{message_id}/audio",
     "/messages/{message_id}/digest/opened",
     "/messages/{message_id}/feedback",
+    "/messages/{message_id}/photos/{index}",
     "/personality",
     "/proaction",
     "/proactions",
