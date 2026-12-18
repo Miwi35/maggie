@@ -454,4 +454,37 @@ describe('useAgUiStream', () => {
       expect(onRunStarted).not.toHaveBeenCalled()
     })
   })
+  describe('photos (MAG-1104)', () => {
+    const run = [
+      { type: 'RUN_STARTED', runId: 'r1' },
+      { type: 'RUN_FINISHED', runId: 'r1' },
+    ]
+
+    test('send carries the images, without their local address', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(createMockResponse(run))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result } = renderHook(() => useAgUiStream({}))
+
+      await act(async () => {
+        await result.current.send('', 'key-1', undefined, [
+          { media_type: 'image/jpeg', data: 'AAAA', previewUrl: 'blob:local' } as never,
+        ])
+      })
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+      expect(body.images).toEqual([{ media_type: 'image/jpeg', data: 'AAAA' }])
+    })
+
+    test('no images, no field', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(createMockResponse(run))
+      vi.stubGlobal('fetch', fetchMock)
+      const { result } = renderHook(() => useAgUiStream({}))
+
+      await act(async () => {
+        await result.current.send('Salut', 'key-1', undefined, [])
+      })
+
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('images')
+    })
+  })
 })

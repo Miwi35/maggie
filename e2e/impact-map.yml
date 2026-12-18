@@ -472,6 +472,11 @@ web:
       - 'agent/app/tts/**'
       - 'agent/app/memory/bucket.py'
       - 'agent/fixtures/fake-llm/99-voice-message.yaml'
+  e2e/web/tests/chat-photo.spec.ts:
+    areas: [chat, realtime]
+    paths:
+      - 'agent/fixtures/fake-llm/02-photo-receipt.yaml'
+      - 'agent/fixtures/fake-llm/02-photo-receipt-followup.yaml'
   e2e/web/tests/chat-incomplete-recipe.spec.ts:
     areas: [chat, cookbook]
     paths:

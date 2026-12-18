@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { newMessageKey } from './messageKey'
+import type { ChatImage } from '../components/chat/photoEncoder'
 
 const STREAM_URL = '/agent/chat/stream'
 const MAX_RECONNECTS = 3
@@ -34,7 +35,8 @@ interface UseAgUiStreamReturn {
   // [idempotencyKey] is one per message composed: a retry passes the key of the first send, so an
   // agent that already received the message answers it once (MAG-363).
   // [replaces] is the id of the last message of the user when this one corrects it (MAG-320).
-  send: (message: string, idempotencyKey?: string, replaces?: string) => Promise<void>
+  // [images] are the photos of the message (MAG-1104): omitted from the body when there is none.
+  send: (message: string, idempotencyKey?: string, replaces?: string, images?: ChatImage[]) => Promise<void>
   /**
    * A message sent while a turn is running (MAG-1085): it asks the agent on a stream of its own,
    * leaves the turn being shown untouched, and only reads until it knows whether the message
@@ -54,12 +56,17 @@ export function useAgUiStream(callbacks: AgUiCallbacks): UseAgUiStreamReturn {
 
   const stop = useCallback(() => controllerRef.current?.abort(), [])
 
-  const send = useCallback(async (message: string, idempotencyKey: string = newMessageKey(), replaces?: string) => {
+  const send = useCallback(async (message: string, idempotencyKey: string = newMessageKey(), replaces?: string, images?: ChatImage[]) => {
     setIsStreaming(true)
     const controller = new AbortController()
     controllerRef.current = controller
 
-    const body = JSON.stringify({ message, idempotency_key: idempotencyKey, replaces })
+    const body = JSON.stringify({
+      message,
+      idempotency_key: idempotencyKey,
+      replaces,
+      images: images?.length ? images.map(({ media_type, data }) => ({ media_type, data })) : undefined,
+    })
     let finished = false
     let opened = false
     const handle = (event: Record<string, unknown>) => {

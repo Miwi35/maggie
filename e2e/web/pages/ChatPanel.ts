@@ -53,6 +53,10 @@ export class ChatPanel {
   readonly portrait: Locator
   /** The unread badge on the portrait (MAG-966). */
   readonly portraitBadge: Locator
+  /** The photos about to leave, above the field (MAG-1104). */
+  readonly draftPhotos: Locator
+  /** The photos shown in the bubbles. */
+  readonly photos: Locator
   /** The panel's own way out — the only one once it is a full-screen sheet. */
   readonly closeButton: Locator
 
@@ -66,6 +70,8 @@ export class ChatPanel {
     this.stopButton = this.panel.getByTestId('chat-stop')
     this.sendButton = this.panel.getByRole('button', { name: 'Envoyer' })
     this.joinedTags = this.panel.getByTestId('chat-joined')
+    this.draftPhotos = this.panel.getByTestId('chat-draft-photos').getByRole('img')
+    this.photos = this.panel.getByTestId('chat-photo')
     this.closeButton = this.panel.getByRole('button', { name: 'Fermer la conversation' })
     this.threadsButton = this.panel.getByRole('button', { name: 'Fils de discussion' })
     this.threadsDialog = page.getByRole('dialog', { name: 'Fils de discussion' })
@@ -231,6 +237,13 @@ export class ChatPanel {
     await this.input.fill(message)
 
     return this.submit()
+  }
+
+  /** Attaches images from disk through the « + » of the field; nothing leaves before « Envoyer ». */
+  async addPhotos(paths: string[]): Promise<void> {
+    await this.open()
+    await this.panel.getByTestId('chat-photo-input').setInputFiles(paths)
+    await expect(this.draftPhotos).toHaveCount(paths.length)
   }
 
   /** Sends whatever the input holds — a dictated sentence, say — and waits for the run to end. */
