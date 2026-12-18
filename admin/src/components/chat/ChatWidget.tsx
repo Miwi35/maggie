@@ -23,6 +23,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import PersonIcon from '@mui/icons-material/Person'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
 import ChatIcon from '@mui/icons-material/Chat'
+import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined'
 import PsychologyIcon from '@mui/icons-material/Psychology'
 import CircularProgress from '@mui/material/CircularProgress'
 import { alpha, keyframes } from '@mui/material/styles'
@@ -55,6 +56,10 @@ import { ThreadsDialog } from './ThreadsDialog'
 import { VoiceOrb } from './VoiceOrb'
 import { MomentCard } from './MomentCard'
 import { JoinedTag } from './JoinedTag'
+import { BubblePhotos, DraftPhotos } from './ChatPhotos'
+import type { MessagePhoto } from './ChatPhotos'
+import { useDraftPhotos } from './useDraftPhotos'
+import type { ChatPhoto } from './photoEncoder'
 import { BilanMomentCard } from './BilanMomentCard'
 import { bilanBlockOf } from '../../modules/maggie/bilan/bilanBlock'
 import { digestBlockOf, digestMoment } from '../../modules/maggie/digest/digestApi'
@@ -84,7 +89,19 @@ interface ChatMessage {
   blocks?: DigestMessage['blocks']
   /** The turn this message joined while Maggie was answering (MAG-1085). */
   joinedTurnId?: string | null
+  /** Absent: never had a photo. Empty: they are no longer kept (MAG-1104). */
+  photos?: MessagePhoto[]
 }
+
+/** What is needed to send a message again: its text, its key, its photos. */
+interface SentMessage {
+  text: string
+  key: string
+  replaces?: string
+  images?: ChatPhoto[]
+}
+
+const photoCount = (m: { photos?: MessagePhoto[] }) => m.photos?.length ?? 0
 
 /** A deletion the owner can still take back: nothing is sent to the server before the delay is over. */
 type PendingDeletion =
@@ -291,8 +308,10 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
 
     // The last message sent, with its key; and, when the agent could not be reached, the
     // same pair as a state of that message — not a message of Maggie's (MAG-363).
-    const lastSendRef = useRef<{ text: string; key: string; replaces?: string } | null>(null)
-    const [failedSend, setFailedSend] = useState<{ text: string; key: string; replaces?: string } | null>(null)
+    const lastSendRef = useRef<SentMessage | null>(null)
+    const [failedSend, setFailedSend] = useState<SentMessage | null>(null)
+    const draft = useDraftPhotos()
+    const photoInputRef = useRef<HTMLInputElement | null>(null)
 
     // « Arrêter » and « Modifier » (MAG-320). The id of the message the next send corrects: a
     // promise, because a message stopped before its echo came back has to be looked up first.
@@ -660,9 +679,11 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
     // [corrects]: only what the owner writes in the field can correct the message that was
     // taken back; a send from elsewhere (the imperative handle) never replaces anything.
     const sendMessageDirect = useCallback(
-      async (text: string, corrects = false) => {
-        if (!text.trim()) return
+      async (text: string, corrects = false, images: ChatPhoto[] = []) => {
+        if (!text.trim() && images.length === 0) return
         const steering = agUiStream.isStreaming
+        // A message with photos does not join a turn: it waits for the answer being given.
+        if (steering && images.length > 0) return
         // A correction waits for its stream to close: it is not a message that joins the turn.
         if (steering && replacesRef.current) return
 
@@ -670,7 +691,13 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
         const tmpId = `tmp-${Date.now()}`
         setMessages((prev) => [
           ...prev,
-          { id: tmpId, role: 'user', content: userMessage, createdAt: new Date().toISOString() },
+          {
+            id: tmpId,
+            role: 'user',
+            content: userMessage,
+            createdAt: new Date().toISOString(),
+            ...(images.length > 0 && { photos: images.map((p, index) => ({ index, url: p.previewUrl })) }),
+          },
         ])
         setFollowing(true)
 
@@ -695,10 +722,10 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
         if (replaces) setMessages((prev) => withoutTurn(prev, replaces))
 
         const key = newMessageKey()
-        lastSendRef.current = { text: userMessage, key, replaces }
+        lastSendRef.current = { text: userMessage, key, replaces, images }
         setFailedSend(null)
         answerIdRef.current = null
-        await agUiStream.send(userMessage, key, replaces)
+        await (images.length > 0 ? agUiStream.send(userMessage, key, replaces, images) : agUiStream.send(userMessage, key, replaces))
       },
       [agUiStream, setFollowing],
     )
@@ -710,7 +737,9 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
       setFollowing(true)
       onAgentStateChange('thinking')
       answerIdRef.current = null
-      await agUiStream.send(failedSend.text, failedSend.key, failedSend.replaces)
+      await (failedSend.images?.length
+        ? agUiStream.send(failedSend.text, failedSend.key, failedSend.replaces, failedSend.images)
+        : agUiStream.send(failedSend.text, failedSend.key, failedSend.replaces))
     }, [failedSend, agUiStream, setFollowing, onAgentStateChange])
 
     useImperativeHandle(
@@ -745,9 +774,9 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
             })
             return
           }
-          if (data.id && data.content) {
+          if (data.id && (data.content || data.photos)) {
             // The turn the owner stopped, or the message taken back with it (MAG-320).
-            const stoppedEcho = data.role === 'user' && ignoredEchoRef.current === data.content.trim()
+            const stoppedEcho = data.role === 'user' && ignoredEchoRef.current === (data.content ?? '').trim()
             const stoppedAnswer =
               data.role === 'assistant' && data.interrupted && (stoppingRef.current || ignoredAnswersRef.current.has(data.id))
             if (stoppedEcho || stoppedAnswer) return
@@ -770,7 +799,13 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
               // this tab sent holds a temp id (tmp-*) until its echo gives it the real one.
               const tempIdx =
                 data.role === 'user'
-                  ? prev.findIndex((m) => m.id.startsWith('tmp-') && m.role === 'user' && m.content.trim() === data.content.trim())
+                  ? prev.findIndex(
+                      (m) =>
+                        m.id.startsWith('tmp-') &&
+                        m.role === 'user' &&
+                        m.content.trim() === (data.content ?? '').trim() &&
+                        photoCount(m) === (data.photos?.length ?? 0),
+                    )
                   : -1
               if (tempIdx !== -1) {
                 // Replace the temp id with the real persisted id
@@ -786,9 +821,10 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                 {
                   id: data.id,
                   role: data.role || 'assistant',
-                  content: data.content,
+                  content: data.content ?? '',
                   createdAt: data.createdAt || new Date().toISOString(),
                   contextId: data.contextId ?? null,
+                  ...(data.photos && { photos: data.photos }),
                   decision: data.decision ?? null,
                   audio: data.audio ?? null,
                   blocks: data.blocks ?? null,
@@ -1043,9 +1079,34 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
     // --- UI handlers ---
 
     const sendMessage = useCallback(() => {
-      sendMessageDirect(input, true)
+      const images = draft.photos
+      if (!input.trim() && images.length === 0) return
+      if (images.length > 0 && agUiStream.isStreaming) return
+      sendMessageDirect(input, true, images)
       setInput('')
-    }, [input, sendMessageDirect])
+      draft.clear()
+    }, [input, sendMessageDirect, draft, agUiStream.isStreaming])
+
+    const takeImages = (files: FileList | File[] | null | undefined) => {
+      if (files && files.length > 0) void draft.add(Array.from(files))
+    }
+
+    const handlePaste = (e: React.ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'))
+      if (files.length === 0) return
+      e.preventDefault()
+      takeImages(files)
+    }
+
+    const handleDrop = (e: React.DragEvent) => {
+      if (!e.dataTransfer?.files?.length) return
+      e.preventDefault()
+      takeImages(e.dataTransfer.files)
+    }
+
+    const handleDragOver = (e: React.DragEvent) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault()
+    }
 
     // --- Stop Maggie and correct the message, as on Claude (MAG-320) ---
 
@@ -1062,10 +1123,10 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
 
     // The real id of a message sent from here whose echo had not come back: the server's last
     // question, if it is that one. Never guessed otherwise — no id, no correction.
-    const lookUpServerId = async (text: string): Promise<string | null> => {
+    const lookUpServerId = async (text: string, photos = 0): Promise<string | null> => {
       try {
         const recent = await fetchMessages({ limit: '5' })
-        return recent.findLast((m) => m.role === 'user' && m.content.trim() === text.trim())?.id ?? null
+        return recent.findLast((m) => m.role === 'user' && m.content.trim() === text.trim() && photoCount(m) === photos)?.id ?? null
       } catch {
         return null
       }
@@ -1090,6 +1151,9 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
       setMessages((prev) => withoutTurn(prev, target.id))
       ignoredEchoRef.current = echoPending ? target.content.trim() : null
       fillInput(target.content)
+      // The photos come back from what was sent, not from the bubble, which only holds their addresses.
+      const sent = lastSendRef.current?.images
+      if (sent && sent.length > 0 && sent.length === photoCount(target)) draft.restore(sent)
 
       const interruption = fetch(INTERRUPT_URL, {
         method: 'POST',
@@ -1105,7 +1169,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
       })
       replacesRef.current = interruption
         .catch(() => undefined)
-        .then(() => (echoPending ? lookUpServerId(target.content) : target.id))
+        .then(() => (echoPending ? lookUpServerId(target.content, photoCount(target)) : target.id))
       try {
         await interruption
       } catch (e) {
@@ -1174,7 +1238,9 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
     // as something from Maggie lands after it.
     const unansweredId = (() => {
       if (!failedSend) return null
-      const at = messages.map((m) => m.role === 'user' && m.content.trim() === failedSend.text).lastIndexOf(true)
+      const at = messages
+        .map((m) => m.role === 'user' && m.content.trim() === failedSend.text && photoCount(m) === (failedSend.images?.length ?? 0))
+        .lastIndexOf(true)
       if (at === -1 || messages.slice(at + 1).some((m) => m.role === 'assistant')) return null
       return messages[at].id
     })()
@@ -1224,7 +1290,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
         })
 
     const panel = (
-      <Box data-testid="chat-panel" sx={outerSx}>
+      <Box data-testid="chat-panel" sx={outerSx} onDragOver={handleDragOver} onDrop={handleDrop}>
         <Box sx={innerSx}>
           {/* Header */}
           <Box sx={{ flexShrink: 0 }}>
@@ -1498,8 +1564,9 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                                 ? undefined
                                 : () => deleteMessage(msg)
                             }
-                            onEdit={msg.id === lastQuestionId ? () => editLast(msg) : undefined}
+                            onEdit={msg.id === lastQuestionId && !msg.photos ? () => editLast(msg) : undefined}
                           >
+                            {msg.photos && <BubblePhotos photos={msg.photos} authHeaders={getAuthHeaders} />}
                             {msg.hasImage && (
                               <Typography variant="caption" component="div" sx={{ opacity: 0.8, fontStyle: 'italic' }}>
                                 Capture d'écran (non conservée)
@@ -1638,8 +1705,35 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
               )}
 
               {/* Input */}
+              {!searchMode && <DraftPhotos photos={draft.photos} onRemove={draft.remove} />}
+              {!searchMode && draft.error && (
+                <Box sx={{ px: '16px', pt: 0.5 }}>
+                  <Typography variant="caption" color="error" role="alert">
+                    {draft.error}
+                  </Typography>
+                </Box>
+              )}
               {!searchMode && (
                 <Box sx={{ px: '16px', py: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    hidden
+                    data-testid="chat-photo-input"
+                    onChange={(e) => {
+                      takeImages(e.target.files)
+                      e.target.value = ''
+                    }}
+                  />
+                  <IconButton
+                    aria-label="Ajouter une photo"
+                    onClick={() => photoInputRef.current?.click()}
+                    sx={roundButtonSx(true)}
+                  >
+                    <AddPhotoAlternateOutlinedIcon sx={{ fontSize: 20 }} />
+                  </IconButton>
                   <TextField
                     value={input}
                     onChange={(e) => {
@@ -1651,6 +1745,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                       }
                     }}
                     onKeyDown={handleKeyDown}
+                    onPaste={handlePaste}
                     inputRef={inputRef}
                     placeholder="Demander à Maggie…"
                     size="small"
@@ -1701,7 +1796,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                   <IconButton
                     aria-label="Envoyer"
                     onClick={sendMessage}
-                    disabled={!input.trim()}
+                    disabled={(!input.trim() && draft.photos.length === 0) || (isLoading && draft.photos.length > 0)}
                     sx={(theme) => ({
                       ...roundButtonSx(true)(theme),
                       bgcolor: 'primary.main',
