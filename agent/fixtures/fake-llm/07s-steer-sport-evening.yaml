@@ -6,8 +6,9 @@
 name: steer-sport-evening
 description: Look for a sport session this week; the day comes from a message joined during the turn.
 
+# Anchored: the e2e users share a thread, and a passage the memory encoder reads may carry this sentence.
 match:
-  user_matches: "séance de sport cette semaine, en fin de journée"
+  user_matches: "^\\S+-moi une séance de sport cette semaine, en fin de journée"
 
 stream_delay_ms: 6000
 

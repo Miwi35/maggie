@@ -1588,6 +1588,28 @@ class TestTheShippedFixtures:
 
         assert scenario is not None and scenario.name == "memory-encoding"
 
+    def test_the_steering_sentence_earlier_in_the_passage_leaves_the_night_encoding_its_turn(self):
+        # The e2e users share one thread across journeys: when chat-steering ran before memory-night, its
+        # sentence opened the passage the night's journey had encoded, and the steering answer (07s, sorted
+        # before 13) came back instead of the JSON — no fiche, a red journey. It answers the chat's message only.
+        from app.memory.encoder import SYSTEM_PROMPT as ENCODER_PROMPT
+        from app.memory.encoder import build_request
+        from app.memory.carte import Carte
+
+        library = ScenarioLibrary(directory=DEFAULT_FIXTURES_DIR)
+        library.load()
+        passage = (
+            "## 2030-11-13 11h00 — Propriétaire\nCale-moi une séance de sport cette semaine, en fin de journée.\n\n"
+            "## 2030-11-13 11h05 — Propriétaire\nJ'ai emménagé à Rennes, je suis arrivé hier."
+        )
+
+        scenario = library.resolve(build_request("Conversation e2e", Carte(), [], passage), ENCODER_PROMPT, "")
+
+        assert scenario is not None and scenario.name == "memory-night-encoding-rennes"
+        assert library.resolve("Cale-moi une séance de sport cette semaine, en fin de journée.", "Tu es Maggie.", "").name == (
+            "steer-sport-evening"
+        )
+
     def test_no_catch_all_ships(self):
         # A default here would turn "nobody scripted this" into a plausible
         # answer, which is the failure mode the [fake-llm] sentence exists to
