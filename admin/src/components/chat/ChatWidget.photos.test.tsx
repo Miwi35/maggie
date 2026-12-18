@@ -170,7 +170,10 @@ describe('ChatWidget — photos', () => {
     fireEvent.paste(field(), { clipboardData: { files: [], getData: () => 'du texte' } })
     expect(screen.queryByTestId('chat-draft-photos')).not.toBeInTheDocument()
 
-    fireEvent.paste(field(), { clipboardData: { files: [png('pasted.png')] } })
+    fireEvent.paste(field(), { clipboardData: { files: [png('cells.png')], getData: () => 'A1\tB1' } })
+    expect(screen.queryByTestId('chat-draft-photos')).not.toBeInTheDocument()
+
+    fireEvent.paste(field(), { clipboardData: { files: [png('pasted.png')], getData: () => '' } })
     await screen.findByTestId('chat-draft-photos')
     expect(draftPhoto(1)).toHaveAttribute('src', 'blob:pasted.png')
   })
@@ -287,6 +290,19 @@ describe('ChatWidget — photos', () => {
     const before = document.querySelectorAll('[id^="msg-"]').length
 
     publish({ id: 'm-9', role: 'user', content: '', createdAt: new Date().toISOString(), photos: [{ index: 0, url: '/agent/messages/m-9/photos/0' }] })
+
+    await waitFor(() => expect(document.getElementById('msg-m-9')).not.toBeNull())
+    expect(document.querySelectorAll('[id^="msg-"]')).toHaveLength(before)
+  })
+
+  test('the echo of photos the agent did not keep still replaces the local bubble', async () => {
+    const user = await ready()
+    await user.upload(picker(), png('a.png'))
+    await screen.findByTestId('chat-draft-photos')
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }))
+    const before = document.querySelectorAll('[id^="msg-"]').length
+
+    publish({ id: 'm-9', role: 'user', content: '', createdAt: new Date().toISOString(), photos: [] })
 
     await waitFor(() => expect(document.getElementById('msg-m-9')).not.toBeNull())
     expect(document.querySelectorAll('[id^="msg-"]')).toHaveLength(before)

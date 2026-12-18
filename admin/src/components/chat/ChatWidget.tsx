@@ -102,6 +102,8 @@ interface SentMessage {
 }
 
 const photoCount = (m: { photos?: MessagePhoto[] }) => m.photos?.length ?? 0
+// A message with photos, kept or not: the echo of one carries the field even when it is empty.
+const hasPhotos = (m: { photos?: MessagePhoto[] }) => m.photos !== undefined
 
 /** A deletion the owner can still take back: nothing is sent to the server before the delay is over. */
 type PendingDeletion =
@@ -804,14 +806,21 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
                         m.id.startsWith('tmp-') &&
                         m.role === 'user' &&
                         m.content.trim() === (data.content ?? '').trim() &&
-                        photoCount(m) === (data.photos?.length ?? 0),
+                        hasPhotos(m) === (data.photos !== undefined),
                     )
                   : -1
               if (tempIdx !== -1) {
                 // Replace the temp id with the real persisted id
                 return prev.map((m, i) =>
                   i === tempIdx
-                    ? { ...m, id: data.id, contextId: data.contextId ?? m.contextId ?? null, joinedTurnId: data.joinedTurnId ?? m.joinedTurnId }
+                    ? {
+                        ...m,
+                        id: data.id,
+                        contextId: data.contextId ?? m.contextId ?? null,
+                        joinedTurnId: data.joinedTurnId ?? m.joinedTurnId,
+                        // Photos the agent did not keep: the local previews are not shown as if they were.
+                        ...(Array.isArray(data.photos) && data.photos.length === 0 && { photos: [] }),
+                      }
                     : m,
                 )
               }
@@ -1093,7 +1102,8 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
 
     const handlePaste = (e: React.ClipboardEvent) => {
       const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'))
-      if (files.length === 0) return
+      // Cells copied from a sheet or a page carry their text and a picture of it: the text wins.
+      if (files.length === 0 || e.clipboardData?.getData?.('text/plain')) return
       e.preventDefault()
       takeImages(files)
     }
@@ -1123,10 +1133,10 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
 
     // The real id of a message sent from here whose echo had not come back: the server's last
     // question, if it is that one. Never guessed otherwise — no id, no correction.
-    const lookUpServerId = async (text: string, photos = 0): Promise<string | null> => {
+    const lookUpServerId = async (text: string, withPhotos = false): Promise<string | null> => {
       try {
         const recent = await fetchMessages({ limit: '5' })
-        return recent.findLast((m) => m.role === 'user' && m.content.trim() === text.trim() && photoCount(m) === photos)?.id ?? null
+        return recent.findLast((m) => m.role === 'user' && m.content.trim() === text.trim() && hasPhotos(m) === withPhotos)?.id ?? null
       } catch {
         return null
       }
@@ -1169,7 +1179,7 @@ export const ChatWidget = forwardRef<ChatWidgetRef, ChatWidgetProps>(
       })
       replacesRef.current = interruption
         .catch(() => undefined)
-        .then(() => (echoPending ? lookUpServerId(target.content, photoCount(target)) : target.id))
+        .then(() => (echoPending ? lookUpServerId(target.content, hasPhotos(target)) : target.id))
       try {
         await interruption
       } catch (e) {
