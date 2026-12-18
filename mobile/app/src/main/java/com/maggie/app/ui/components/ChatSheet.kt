@@ -551,8 +551,9 @@ internal fun ChatInputRow(
     val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) viewModel.addPhotos(listOf(uri))
     }
+    // The picker's limit is fixed when the contract is made, and refuses 1: two is the least, one has `pickOne`.
     val pickMany = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(PICKER_MAX_ITEMS),
+        remember(remaining) { ActivityResultContracts.PickMultipleVisualMedia(remaining.coerceAtLeast(2)) },
     ) { uris -> viewModel.addPhotos(uris.take(remaining)) }
 
     var copiedAt by remember { mutableStateOf<Long?>(null) }
@@ -698,7 +699,6 @@ internal fun ChatInputRow(
     }
 }
 
-private const val PICKER_MAX_ITEMS = PhotoEncoder.MAX_PHOTOS
 private const val UNREADABLE_SHOWN_MS = 4_000L
 
 /**
