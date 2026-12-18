@@ -9,6 +9,7 @@ from app.auth import get_current_user_id
 from app.db.chat_read_state_repository import UnknownMessage, chat_read_state_repo
 from app.db.message_repository import message_repo
 from app.domain.conversation.service import message_service
+from app.llm.photos import PhotoError, signed_photo_url
 from app.mercure import topics as mercure_topics
 from app.mercure.publisher import MercurePublisher
 from app.tts.voice_message import VoiceMessageError, signed_audio_url
@@ -112,6 +113,27 @@ async def get_message_audio(message_id: str, user_id: str = Depends(get_current_
         # Returned, not raised: a bucket that is off or down is not a bug for the error tracker.
         return JSONResponse(status_code=503, content={"detail": str(e)})
     return {**message.audio_attachment(), "url": url, "expiresAt": expires_at.isoformat()}
+
+
+@router.get("/messages/{message_id}/photos/{index}")
+async def get_message_photo(message_id: str, index: int, user_id: str = Depends(get_current_user_id)):
+    """A short signed URL to see one of the photos of a message (MAG-1102), for the message's owner alone.
+
+    403 with another user's token, 404 for an index the message never had or a photo purged since.
+    """
+    message = await message_repo.get(message_id)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+    if message.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not your message")
+    if not 0 <= index < len(message.photos or []):
+        raise HTTPException(status_code=404, detail="This message has no such photo")
+    try:
+        url, expires_at = await signed_photo_url(message, index)
+    except PhotoError as e:
+        # Returned, not raised: a bucket that is off or down is not a bug for the error tracker.
+        return JSONResponse(status_code=503, content={"detail": str(e)})
+    return {"index": index, "url": url, "expiresAt": expires_at.isoformat()}
 
 
 @router.put("/messages/{message_id}/feedback")

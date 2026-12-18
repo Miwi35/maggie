@@ -8,6 +8,10 @@ screenshot can show anything — a bank, a conversation, a prescription — and 
 kept » is the one retention rule no bug, backup or crash can break.
 
 Nor is it logged: [ChatImage.describe] is what the log gets, a type and a size.
+
+« Never stored » is the screenshot's rule. The photos a chat message carries (MAG-1102, `images`) are the
+user's own, sent to be talked about: they are kept 30 days in the private bucket (`app.llm.photos`) and
+shown to the model again on the turns that follow.
 """
 
 import base64
@@ -21,6 +25,16 @@ MAX_BYTES = 5 * 1024 * 1024
 
 GONE_MARKER = "[capture d'écran jointe à ce message, plus disponible]"
 """What an earlier turn that carried a picture reads as: the question was about something."""
+
+
+MAX_PHOTOS = 5
+"""The photos a message may carry, and the ones the model is shown again from the history (MAG-1102)."""
+
+PHOTO_ONLY = "[photo envoyée sans texte]"
+"""What a message of photos alone reads as, to the model, the router, the summary and the conversation file."""
+
+PHOTO_GONE = "[photo jointe à ce message, plus disponible]"
+"""A photo the model is no longer shown: purged, not kept, or older than the [MAX_PHOTOS] latest."""
 
 
 class ChatImage(BaseModel):
@@ -53,6 +67,11 @@ class ChatImage(BaseModel):
         return f"{self.media_type}, {self.size // 1024} KB"
 
 
-def with_image(content: str, image: ChatImage) -> list[dict]:
-    """The turn as the model reads it: the picture first, then what was said about it."""
+def with_image(content: str | list[dict], image: ChatImage) -> list[dict]:
+    """The turn as the model reads it: the picture first, then what was said about it.
+
+    `content` is already a list of blocks when the turn carries photos (MAG-1102): the screenshot goes in front.
+    """
+    if isinstance(content, list):
+        return [image.block(), *content]
     return [image.block(), {"type": "text", "text": content}]

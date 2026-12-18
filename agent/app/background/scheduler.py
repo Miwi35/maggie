@@ -24,6 +24,7 @@ from app.domain.trips import planning_trips_rules
 from app.domain.user.timezone import resolve_user_timezone
 from app.llm.context_summary import context_summarizer
 from app.llm.gateway import LLMGateway
+from app.llm.photos import purge_photos
 from app.llm.style_synthesis import style_synthesizer
 from app.mcp.client import mcp_client
 from app.memory.encoder import memory_encoder
@@ -417,12 +418,19 @@ async def _evening_review_loop() -> None:
 
 
 async def _voice_message_purge_loop() -> None:
-    """Every few hours, take away the voice messages' audio older than the retention (MAG-685)."""
+    """Every few hours, take away the voice messages' audio and the chat's photos older than the retention.
+
+    MAG-685 for the audio, MAG-1102 for the photos: one failing never keeps the other.
+    """
     while True:
         try:
             await purge_voice_messages()
         except Exception as e:
             logger.error(f"Voice message purge loop error: {e}")
+        try:
+            await purge_photos()
+        except Exception as e:
+            logger.error(f"Photo purge loop error: {e}")
 
         await asyncio.sleep(settings.voice_message_purge_interval_hours * 3600)
 

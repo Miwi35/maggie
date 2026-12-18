@@ -389,3 +389,16 @@ def journal_db():
     with patch("app.db.journal_repository.agent_session", open_session):
         yield factory
     engine.dispose()
+
+
+@pytest.fixture()
+def photo_bucket():
+    """The in-memory bucket behind the chat's photos (MAG-1102) and the route that serves its signed URLs."""
+    from app.memory.bucket import FakeBucket
+
+    fake = FakeBucket()
+    with (
+        patch("app.llm.photos.memory_service", SimpleNamespace(bucket=fake)),
+        patch("app.api.voice_routes.memory_service", SimpleNamespace(bucket=fake)),
+    ):
+        yield fake

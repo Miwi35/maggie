@@ -81,6 +81,10 @@ class Message(AgentBase):
     # again once the retention purge has taken the audio away: the transcript stays as `content`.
     # `none_as_null`: None is SQL NULL, not JSON `null`, so « has no audio » is `IS NULL`.
     audio = Column(JSONB(none_as_null=True), nullable=True)
+    # The photos the owner sent with the message (MAG-1102): one `{"type": media_type}` per photo kept in the
+    # bucket under `photos/<userId>/<id>/<index>.jpg`. `[]` once they are gone (purged, or never kept: a bucket
+    # that was off), null on a message that never had one — the two read differently to the clients and the model.
+    photos = Column(JSONB(none_as_null=True), nullable=True)
     # What the message shows besides its text (MAG-717): a question with boxes to tick, the card of a task
     # it created. Published as `blocks` in `to_dict()`; the tool rounds above are another column.
     ui_blocks = Column(JSONB(none_as_null=True), nullable=True)
@@ -99,6 +103,14 @@ class Message(AgentBase):
             "url": f"/agent/messages/{self.id}/audio",
             "transcript": self.audio.get("transcript", self.content),
         }
+
+    def photo_attachments(self) -> list[dict] | None:
+        """What the clients read of the photos: where to ask for each one's signed URL; `None` when it never had any."""
+        if self.photos is None:
+            return None
+        return [
+            {"index": index, "url": f"/agent/messages/{self.id}/photos/{index}"} for index in range(len(self.photos))
+        ]
 
     def to_dict(self) -> dict:
         """What a client is shown — `GET /agent/messages`, the Mind panel, the phone.
@@ -122,6 +134,8 @@ class Message(AgentBase):
             payload["decision"] = self.decision
         if attachment := self.audio_attachment():
             payload["audio"] = attachment
+        if (photos := self.photo_attachments()) is not None:
+            payload["photos"] = photos
         if self.screen:
             payload["screen"] = self.screen
         if self.ui_blocks:

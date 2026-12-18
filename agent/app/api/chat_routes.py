@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import uuid
 from collections.abc import AsyncGenerator
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -19,8 +20,9 @@ from app.domain.conversation.service import message_service
 from app.llm.context_summary import context_summarizer
 from app.llm.duplicates import find_duplicated_turn, find_settled_answer, normalize, user_lock
 from app.llm.held_secret import hold_secrets
-from app.llm.image import ChatImage
+from app.llm.image import PHOTO_ONLY, ChatImage
 from app.llm.message_reply import grant_approval_answer, with_reply
+from app.llm.photos import delete_photos, keep_photos
 from app.llm.replace import abandon_approvals, withdraw_turn
 from app.llm.screen_context import split as split_screen_context
 from app.llm.streaming import answer_message_id
@@ -61,11 +63,11 @@ async def chat(request: ChatRequest, user_id: str = Depends(get_current_user_id)
     said, screen = hold_secrets(said, screen)
     screen = with_reply(screen, request.in_reply_to)
     await grant_approval_answer(user_id, request.in_reply_to, said, container.llm_gateway.client)
-    logger.info(f"Chat request from user {user_id}: {said[:100]}{_image_note(request.image)}")
+    logger.info(f"Chat request from user {user_id}: {said[:100]}{_image_note(request.image, request.images)}")
 
-    # A screenshot, or the message it answers, makes it another message, whatever the words say:
+    # A screenshot, photos, or the message it answers, makes it another message, whatever the words say:
     # « c'est fait » said to two reminders is two answers.
-    if request.image is not None or request.in_reply_to is not None:
+    if request.image is not None or request.images or request.in_reply_to is not None:
         return await _answer_chat(request, user_id, said, screen)
 
     flight = (user_id, normalize(said))
@@ -122,15 +124,20 @@ async def _store_reply(user_id: str, result: dict, *, message_id: str | None = N
 
 async def _answer_chat(request: ChatRequest, user_id: str, said: str, screen: str | None) -> ChatResponse:
     user_msg = await message_service.create(
-        user_id=user_id, role="user", content=said, has_image=request.image is not None
+        user_id=user_id,
+        role="user",
+        content=said,
+        has_image=request.image is not None,
+        **await _keep_photos(user_id, request),
     )
 
     result = await container.llm_gateway.chat(
-        said,
+        said or PHOTO_ONLY,
         user_id,
         exclude_message_id=user_msg.id,
         screen_context=screen,
         image=request.image,
+        images=request.images,
         spoken=request.spoken,
         in_car=request.in_car,
     )
@@ -163,7 +170,7 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
     said, screen = hold_secrets(said, screen)
     screen = with_reply(screen, request.in_reply_to)
     await grant_approval_answer(user_id, request.in_reply_to, said, container.llm_gateway.client)
-    logger.info(f"Stream chat request from user {user_id}: {said[:100]}{_image_note(request.image)}")
+    logger.info(f"Stream chat request from user {user_id}: {said[:100]}{_image_note(request.image, request.images)}")
 
     key = request.idempotency_key
     # Held until the message is stored: two requests at once cannot both pass the look-up.
@@ -177,7 +184,7 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
                 # Before the look-up below: the corrected words may be the old ones, and must not
                 # be taken for a repeat of the turn that is being taken back.
                 carried_over = await withdraw_turn(user_id, request.replaces)
-            if request.image is None and request.in_reply_to is None:
+            if request.image is None and not request.images and request.in_reply_to is None:
                 received = await find_duplicated_turn(user_id, said)
             if received is not None:
                 # No key in common, but the same words while that turn runs or just ended (MAG-386):
@@ -185,8 +192,11 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
                 logger.info(f"Message {received.id} repeated without its key: not answered twice")
         if received is None:
             # A picture, an answer to a card or a correction is a message of its own, never a precision.
-            joinable = request.image is None and request.in_reply_to is None and not request.replaces
+            joinable = (
+                request.image is None and not request.images and request.in_reply_to is None and not request.replaces
+            )
             turn_id = turn_runner.running_turn(user_id) if joinable else None
+            photo_fields = await _keep_photos(user_id, request)
             try:
                 if turn_id is not None:
                     turn_msg = await message_repo.get(turn_id)
@@ -208,9 +218,12 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
                         turn_lease_until=lease_deadline(),
                         turn_screen_context=screen,
                         has_image=request.image is not None,
+                        **photo_fields,
                     )
             except IntegrityError:
                 # The same key, twice at once: the other request won, and owns the turn.
+                if photo_fields:
+                    await delete_photos(user_id, [photo_fields["message_id"]])
                 received = await message_repo.find_by_client_key(user_id, key) if key else None
                 if received is None:
                     raise
@@ -229,9 +242,10 @@ async def chat_stream(request: ChatRequest, user_id: str = Depends(get_current_u
                         container.streaming_gateway,
                         user_id=user_id,
                         message_id=user_msg.id,
-                        message=said,
+                        message=said or PHOTO_ONLY,
                         screen_context=screen,
                         image=request.image,
+                        images=request.images,
                         carried_over=carried_over,
                         spoken=request.spoken,
                         in_car=request.in_car,
@@ -258,8 +272,23 @@ async def _joined(message_id: str, turn_message_id: str) -> AsyncGenerator[dict,
     yield {"type": "RUN_FINISHED", "runId": message_id}
 
 
-def _image_note(image: ChatImage | None) -> str:
-    return f" [image: {image.describe()}]" if image else ""
+async def _keep_photos(user_id: str, request: ChatRequest) -> dict:
+    """The message's photos, kept in the bucket first (MAG-1102): its id and `photos` to store it with; `{}` without.
+
+    The id is minted here because the photos' keys name it, as a voice message's does.
+    """
+    if not request.images:
+        return {}
+    message_id = uuid.uuid4().hex[:26]
+    return {"message_id": message_id, "photos": await keep_photos(user_id, message_id, request.images)}
+
+
+def _image_note(image: ChatImage | None, images: list[ChatImage] | None = None) -> str:
+    """What the log says of the pictures: type and size, never the bytes."""
+    note = f" [image: {image.describe()}]" if image else ""
+    if images:
+        note += f" [photos: {'; '.join(photo.describe() for photo in images)}]"
+    return note
 
 
 @router.delete("/smoke/history")
