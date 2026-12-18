@@ -1042,6 +1042,13 @@ mobile:
       - 'agent/fixtures/fake-llm/07z-work-mutuelle-open.yaml'
       - 'mobile/app/src/main/java/com/maggie/app/ui/screens/work/**'
       - 'mobile/app/src/main/java/com/maggie/app/ui/components/WorkActivityLine.kt'
+  e2e/mobile/flows/40-chat-photo.yaml:
+    areas: [chat]
+    paths:
+      - 'agent/fixtures/fake-llm/02-photo-receipt*.yaml'
+      - 'mobile/app/src/main/java/com/maggie/app/photo/**'
+      - 'mobile/app/src/main/java/com/maggie/app/ui/components/ChatPhotos.kt'
+      - 'e2e/mobile/media/**'
   e2e/mobile/flows/finance-treasury.yaml:
     areas: [finance]
     paths: [e2e/mobile/scripts/treasury-api.js]

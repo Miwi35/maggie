@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +53,7 @@ import com.maggie.app.data.model.PhotoAttachment
 import com.maggie.app.photo.PhotoEncoder
 import com.maggie.app.ui.UiTags
 import com.maggie.app.ui.screens.chat.DraftPhoto
+import com.maggie.app.ui.uiTagRoot
 
 /** Reads the bytes of a photo of a message: from memory when it was just sent, else from the server (MAG-1103). */
 val LocalPhotoLoader = compositionLocalOf<suspend (String, Int) -> ByteArray?> { { _, _ -> null } }
@@ -85,7 +85,7 @@ internal fun AddPhotoButton(enabled: Boolean, onCamera: () -> Unit, onLibrary: (
         ) {
             Icon(Icons.Default.Add, contentDescription = "Ajouter une photo")
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.uiTagRoot()) {
             DropdownMenuItem(
                 text = { Text("Appareil photo") },
                 onClick = {
@@ -231,7 +231,7 @@ private fun PhotoViewer(messageId: String, photos: List<PhotoAttachment>, start:
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(modifier = Modifier.fillMaxSize().testTag(UiTags.CHAT_PHOTO_VIEWER), color = Color.Black) {
+        Surface(modifier = Modifier.fillMaxSize().uiTagRoot().testTag(UiTags.CHAT_PHOTO_VIEWER), color = Color.Black) {
             val pager = rememberPagerState(initialPage = start) { photos.size }
             Box(Modifier.fillMaxSize()) {
                 HorizontalPager(pager, modifier = Modifier.fillMaxSize()) { page ->
