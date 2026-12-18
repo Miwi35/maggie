@@ -47,11 +47,13 @@ class ChatRepository(
         image: ChatImage? = null,
         spoken: Boolean = false,
         inCar: Boolean = false,
+        images: List<ChatImage>? = null,
     ): List<ChatMessage> {
         val response = apiService.sendChat(
             message = content,
             screenContext = screenContext,
             image = image,
+            images = images,
             spoken = spoken,
             inCar = inCar,
         )
@@ -156,6 +158,7 @@ class ChatRepository(
         replaces: String? = null,
         spoken: Boolean = false,
         inCar: Boolean = false,
+        images: List<ChatImage>? = null,
     ): Flow<AgUiEvent> {
         return apiService.sendChatStream(
             message = content,
@@ -165,8 +168,12 @@ class ChatRepository(
             replaces = replaces,
             spoken = spoken,
             inCar = inCar,
+            images = images,
         )
     }
+
+    /** The bytes of a photo of a message, read from its signed address (MAG-1103). */
+    suspend fun loadPhoto(messageId: String, index: Int): ByteArray = apiService.getMessagePhoto(messageId, index)
 
     /** Sends a message while Maggie answers: the turn it joined, or `null` when it opened its own (MAG-1085). */
     suspend fun steerChat(content: String, idempotencyKey: String, inCar: Boolean = false): AgUiEvent.JoinedTurn? =

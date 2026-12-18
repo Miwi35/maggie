@@ -38,7 +38,8 @@ import com.maggie.app.data.local.entity.TaskEntity
     // 17: tasks carry their scheduled day, moment, time and reminders (MAG-718).
     // 18: a task says whether it is timed (MAG-766).
     // 19: a task carries its recurrence rule (MAG-870).
-    version = 19,
+    // 20: a message carries its photos (MAG-1103).
+    version = 20,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

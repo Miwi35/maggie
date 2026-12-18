@@ -536,7 +536,9 @@ class MaggieApp : Application() {
             viewModel { params -> FullCalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.getOrNull<String>()) }
             viewModel {
                 val car = get<SharedCarConnection>()
-                ChatViewModel(get(), get(), get(), get(), get(), get(), inCar = car::isConnected, tasks = get(), workRepository = get(), clearMessagesTray = { PushNotifier(androidContext()).closeConversation() })
+                ChatViewModel(get(), get(), get(), get(), get(), get(), inCar = car::isConnected, tasks = get(), workRepository = get(), clearMessagesTray = { PushNotifier(androidContext()).closeConversation() },
+                    encodePhoto = { uri -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.maggie.app.photo.PhotoEncoder.encode(androidContext(), uri) } },
+                )
             }
             viewModel { ContextViewModel(get(), get(), get()) }
             viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }

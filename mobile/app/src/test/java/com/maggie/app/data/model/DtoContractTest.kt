@@ -190,6 +190,28 @@ class DtoContractTest {
     }
 
     @Test
+    fun `an agent message carries its photos, absent and empty meaning different things (MAG-1102)`() {
+        val json = Json { ignoreUnknownKeys = true }
+
+        val kept = json.decodeFromString<ChatMessage>(
+            """{"id":"m1","role":"user","content":"","photos":[{"index":0,"url":"/agent/messages/m1/photos/0"},{"index":1,"url":"/agent/messages/m1/photos/1"}]}""",
+        )
+        assertEquals(listOf(0, 1), kept.photos!!.map { it.index })
+        assertEquals("/agent/messages/m1/photos/1", kept.photos!![1].url)
+        assertEquals(emptyList<PhotoAttachment>(), json.decodeFromString<ChatMessage>("""{"id":"m2","role":"user","content":"x","photos":[]}""").photos)
+        assertNull(json.decodeFromString<ChatMessage>("""{"id":"m3","role":"user","content":"x"}""").photos)
+    }
+
+    @Test
+    fun `the signed address of a photo reads from the photo endpoint answer`() {
+        val signed = Json { ignoreUnknownKeys = true }.decodeFromString<SignedPhoto>(
+            """{"index":2,"url":"https://b2.example/p?sig=1","expiresAt":"2026-12-18T10:05:00+00:00"}""",
+        )
+        assertEquals(2, signed.index)
+        assertEquals("https://b2.example/p?sig=1", signed.url)
+    }
+
+    @Test
     fun `the signed URL of a voice message reads from the audio endpoint answer`() {
         val signed = Json { ignoreUnknownKeys = true }.decodeFromString<SignedAudio>(
             """{"type":"audio/mpeg","durationMs":1,"size":2,"url":"https://b2.example/x?sig=1","transcript":"t","expiresAt":"2026-10-29T08:05:00+00:00"}""",
