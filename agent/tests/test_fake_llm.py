@@ -2055,6 +2055,45 @@ class TestAQuestionWithAPicture:
         assert fake_module.images_received() == 1
         fake_module.reset_images_received()
 
+    async def test_history_has_image_matches_only_an_earlier_turn_with_one(self, fixtures_dir):
+        """MAG-1102: the photos of an earlier message are shown again; the question itself has none."""
+        write_scenario(
+            fixtures_dir, "02-again.yaml", {"match": {"history_has_image": True}, "turns": [{"text": "revue"}]}
+        )
+        client = build_client(fixtures_dir)
+        earlier = [with_picture("ce ticket"), {"role": "assistant", "content": "Vu."}]
+
+        again = await ask(client, "et le café ?", history=earlier)
+        alone = await ask(client, "et le café ?")
+        current = await client.messages.create(model="fake", messages=[with_picture("et le café ?")])
+
+        assert text_of(again) == "revue"
+        assert "[fake-llm]" in text_of(alone)
+        assert "[fake-llm]" in text_of(current)
+
+    async def test_the_shipped_receipt_scenarios_answer_the_photo_then_the_question_after_it(self):
+        """MAG-1102: the journeys' scenarios, before the screenshot's catch-all."""
+        client = build_client(DEFAULT_FIXTURES_DIR)
+
+        receipt = await client.messages.create(model="fake", messages=[with_picture("C'est combien, ce ticket ?")])
+        followup = await ask(
+            client,
+            "Et le café était à combien ?",
+            history=[with_picture("C'est combien, ce ticket ?"), {"role": "assistant", "content": "Ce ticket fait 14,50 €."}],
+        )
+        forgotten = await ask(
+            client,
+            "Et le café était à combien ?",
+            history=[
+                {"role": "user", "content": "[photo jointe à ce message, plus disponible] C'est combien, ce ticket ?"},
+                {"role": "assistant", "content": "Ce ticket fait 14,50 €."},
+            ],
+        )
+
+        assert text_of(receipt) == "Ce ticket fait 14,50 €."
+        assert text_of(followup) == "Le café était à 6,90 €."
+        assert text_of(forgotten) != "Le café était à 6,90 €."
+
     async def test_the_shipped_scenario_for_a_recipe_asked_over_a_bare_screenshot_asks_for_the_title_alone_then_says_what_is_missing(
         self,
     ):

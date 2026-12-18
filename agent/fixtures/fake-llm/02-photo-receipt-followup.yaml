@@ -1,0 +1,12 @@
+# « Et le café était à combien ? » sent without a photo, after the receipt of `02-photo-receipt.yaml`
+# (MAG-1102): matched only when the history shows the earlier photo again, so the answer proves it did.
+name: photo-receipt-followup
+description: >
+  The question that follows the receipt, answered from the photo kept with the earlier message.
+
+match:
+  history_has_image: true
+  user_matches: 'le caf[ée] [ée]tait [àa] combien'
+
+turns:
+  - text: "Le café était à 6,90 €."

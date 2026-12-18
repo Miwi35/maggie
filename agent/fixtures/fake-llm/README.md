@@ -23,6 +23,7 @@ match:                       # every condition declared has to hold
   history_contains: "mon budget"   # matched on the conversation sent, minus the last message
   history_matches: 'id\W+(\w{26})'   # a regex on the same; its groups feed `\1` instead of user_matches
   user_has_image: true       # the last user message came with a picture (MAG-214)
+  history_has_image: true    # a user turn before it carries one: an earlier photo shown again (MAG-1102)
 
 turns:                       # one entry per model turn, in order
   - text: "Je regarde."      # optional: what she says this turn
@@ -309,6 +310,11 @@ digest, the day's reads (`get_weather`, `get_events`, `list_trips`, `get_tasks`,
 reads the agenda and cites « Séance A à 18 h 30, 30 min » among the appointments.
 
 **Periods** (MAG-812). `78-period-custody-create.yaml` answers « J'ai mon fils du 20 au 27 » with one `manage_periods` `create` (« Garde », whole days of this month, end the 28th, excluded) and one sentence; `78-period-doubt-ask.yaml` answers « Mets mes semaines de garde » with an `ask_owner` card of two options.
+
+**Photos dans le chat** (MAG-1102). `02-photo-receipt.yaml` answers « combien … ce ticket » sent with a photo
+(`user_has_image`): « Ce ticket fait 14,50 €. ». `02-photo-receipt-followup.yaml` answers « le café était à combien »
+sent without one, once the history shows that photo again (`history_has_image`): « Le café était à 6,90 €. ».
+
 
 ## Adding a scenario
 

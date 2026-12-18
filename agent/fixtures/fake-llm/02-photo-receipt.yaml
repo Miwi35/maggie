@@ -1,0 +1,13 @@
+# « C'est combien, ce ticket ? » sent with a photo of a receipt (MAG-1102): the Android and admin journeys
+# prove the photo reached the model, which is the one reader of it. Before `03-screen-image.yaml`, which
+# answers any question that comes with a picture.
+name: photo-receipt
+description: >
+  A question about a receipt, sent with its photo from the chat.
+
+match:
+  user_has_image: true
+  user_matches: 'combien.*ce ticket'
+
+turns:
+  - text: "Ce ticket fait 14,50 €."

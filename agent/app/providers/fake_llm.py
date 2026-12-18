@@ -190,10 +190,20 @@ class Scenario:
     overloaded_retry_after_s: int = 0
     # The question came with a picture (MAG-214) — the model sees it, a journey cannot.
     user_has_image: bool = False
+    # A turn before the question came with a picture (MAG-1102): the photos of an earlier message, shown again.
+    history_has_image: bool = False
     is_default: bool = False
     source: str = ""
 
-    def matches(self, user_text: str, system_text: str, history: str = "", *, has_image: bool = False) -> bool:
+    def matches(
+        self,
+        user_text: str,
+        system_text: str,
+        history: str = "",
+        *,
+        has_image: bool = False,
+        history_image: bool = False,
+    ) -> bool:
         """Every declared condition has to hold. A scenario declaring none matches nothing."""
         if self.is_default:
             return True
@@ -206,10 +216,13 @@ class Scenario:
                 or self.history_matches
             )
             or self.user_has_image
+            or self.history_has_image
         )
         if not conditions:
             return False
         if self.user_has_image and not has_image:
+            return False
+        if self.history_has_image and not history_image:
             return False
         lowered_user = user_text.lower()
         lowered_system = system_text.lower()
@@ -414,6 +427,7 @@ def parse_scenario(raw: Any, source: str) -> Scenario:
         stall_after_deltas=stall_after_deltas,
         **overload,
         user_has_image=bool(match.get("user_has_image")),
+        history_has_image=bool(match.get("history_has_image")),
         is_default=bool(raw.get("default")),
         source=source,
     )
@@ -480,11 +494,17 @@ class ScenarioLibrary:
             self._load_from(contents)
 
     def resolve(
-        self, user_text: str, system_text: str, history: str = "", *, has_image: bool = False
+        self,
+        user_text: str,
+        system_text: str,
+        history: str = "",
+        *,
+        has_image: bool = False,
+        history_image: bool = False,
     ) -> Scenario | None:
         self.ensure_loaded()
         for scenario in self.scenarios:
-            if scenario.matches(user_text, system_text, history, has_image=has_image):
+            if scenario.matches(user_text, system_text, history, has_image=has_image, history_image=history_image):
                 return scenario
         return None
 
@@ -545,6 +565,27 @@ def last_user_text(messages: list[dict] | None) -> str:
 def last_user_has_image(messages: list[dict] | None) -> bool:
     content = _last_question(messages)
     return isinstance(content, list) and any(_block_type(block) == "image" for block in content)
+
+
+def history_has_image(messages: list[dict] | None) -> bool:
+    """Whether a user turn before the question carries a picture: an earlier photo shown again (MAG-1102)."""
+    messages = messages or []
+    last = next(
+        (
+            i
+            for i in range(len(messages) - 1, -1, -1)
+            if messages[i].get("role") == "user" and not _is_loop_round(messages[i].get("content"))
+        ),
+        None,
+    )
+    if last is None:
+        return False
+    return any(
+        message.get("role") == "user"
+        and isinstance(message.get("content"), list)
+        and any(_block_type(block) == "image" for block in message["content"])
+        for message in messages[:last]
+    )
 
 
 _images_received = 0
@@ -762,7 +803,9 @@ class FakeMessages:
 
         history = history_text(messages)
         results = round_results(messages)
-        scenario = self._library.resolve(user_text, prompt, history, has_image=has_image)
+        scenario = self._library.resolve(
+            user_text, prompt, history, has_image=has_image, history_image=history_has_image(messages)
+        )
         if scenario is None:
             logger.error(f"[fake-llm] no scenario for {user_text!r} — add one under {self._library.directory}")
             turn = Turn(text=no_scenario_message(user_text))
