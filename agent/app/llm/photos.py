@@ -50,19 +50,23 @@ async def keep_photos(user_id: str, message_id: str, images: list[ChatImage]) ->
     if bucket is None:
         logger.warning("Photos of %s not kept: no bucket configured", message_id)
         return []
-    try:
-        await asyncio.gather(
-            *(
-                bucket.put(
-                    photo_key(user_id, message_id, index),
-                    base64.b64decode(image.data),
-                    content_type=image.media_type,
-                )
-                for index, image in enumerate(images)
+    # Every put is let finish, so the clean-up below cannot run before one of them lands.
+    results = await asyncio.gather(
+        *(
+            bucket.put(
+                photo_key(user_id, message_id, index),
+                base64.b64decode(image.data),
+                content_type=image.media_type,
             )
-        )
-    except BucketError as e:
-        logger.warning("Photos of %s not kept: the bucket refused them (%s)", message_id, e)
+            for index, image in enumerate(images)
+        ),
+        return_exceptions=True,
+    )
+    failed = next((result for result in results if isinstance(result, BaseException)), None)
+    if failed is not None:
+        if not isinstance(failed, BucketError):
+            raise failed
+        logger.warning("Photos of %s not kept: the bucket refused them (%s)", message_id, failed)
         # Half kept is not kept: the message says it has none, so nothing it does not name stays behind.
         await delete_photos(user_id, [message_id])
         return []
