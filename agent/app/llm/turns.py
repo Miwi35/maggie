@@ -29,7 +29,7 @@ from app.db.message_repository import message_repo
 from app.db.models import TURN_RUNNING, Message
 from app.domain.conversation.service import message_service
 from app.error_tracking import UNANSWERED_MESSAGE, capture_error, capture_signal
-from app.llm.image import ChatImage
+from app.llm.image import PHOTO_ONLY, ChatImage
 from app.llm.streaming import StreamingGateway, answer_message_id
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,7 @@ class TurnRunner:
         message: str,
         screen_context: str | None = None,
         image: ChatImage | None = None,
+        images: list[ChatImage] | None = None,
         carried_over: str | None = None,
         follow: bool = True,
         spoken: bool = False,
@@ -113,6 +114,7 @@ class TurnRunner:
                 message,
                 screen_context,
                 image,
+                images,
                 carried_over,
                 queue,
                 spoken,
@@ -132,6 +134,7 @@ class TurnRunner:
         message: str,
         screen_context: str | None,
         image: ChatImage | None,
+        images: list[ChatImage] | None,
         carried_over: str | None,
         queue: asyncio.Queue | None,
         spoken: bool,
@@ -146,6 +149,7 @@ class TurnRunner:
                 message_id,
                 screen_context=screen_context,
                 image=image,
+                images=images,
                 carried_over=carried_over,
                 stopped=lambda: message_id in self._stopped,
                 spoken=spoken,
@@ -319,7 +323,8 @@ class TurnRunner:
                 gateway,
                 user_id=message.user_id,
                 message_id=message.id,
-                message=message.content,
+                # A message of photos alone is read as such (MAG-1102); the photos come back from the bucket.
+                message=message.content or PHOTO_ONLY,
                 # The screenshot is gone with the process that held it (MAG-214): the
                 # history tells the model there was one.
                 screen_context=message.turn_screen_context,

@@ -1,16 +1,14 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from app.llm.image import ChatImage
+from app.llm.image import MAX_PHOTOS, ChatImage
 from app.llm.message_reply import ReplyTo
 
 
 class ChatRequest(BaseModel):
-    # Non-empty: an empty message has nothing to route, nothing to answer, and the model
-    # refuses a conversation whose only turn is an empty string — a 422 naming the field
-    # beats « Désolé, une erreur est survenue » (MAG-13).
-    message: str = Field(min_length=1)
+    # Empty only with photos (MAG-1102), see `_says_something`.
+    message: str = ""
 
     # What the screen behind the assistant overlay was showing (MAG-30). Its own field,
     # not a block glued to `message`: what is stored is what is displayed, by every
@@ -25,6 +23,10 @@ class ChatRequest(BaseModel):
     # The screenshot the assistant was summoned over (MAG-214): read by the model on this
     # turn, never stored — `app/llm/image.py` holds the policy.
     image: ChatImage | None = None
+
+    # The photos the owner sends with the message (MAG-1102): kept 30 days, shown to the model again on the
+    # turns that follow — `app/llm/photos.py`. `image` above stays the screenshot, never kept.
+    images: list[ChatImage] = Field(default=[], max_length=MAX_PHOTOS)
 
     # The id of the user's last message, when this one is its correction (MAG-320): that
     # message and its answer are taken back, from the thread and from the model's history.
@@ -41,6 +43,15 @@ class ChatRequest(BaseModel):
     # The phone is projecting to Android Auto, or the answer was dictated from the car (MAG-684): the
     # answer is asked short and made for the ear. A turn taken up again after a restart loses it, like `spoken`.
     in_car: bool = False
+
+    @model_validator(mode="after")
+    def _says_something(self) -> "ChatRequest":
+        # Non-empty unless photos say it: an empty message has nothing to route, nothing to answer, and the model
+        # refuses a conversation whose only turn is an empty string — a 422 naming the field beats « Désolé, une
+        # erreur est survenue » (MAG-13). A photo alone is a message: the model reads `PHOTO_ONLY` beside it.
+        if not self.message and not self.images:
+            raise ValueError("message must not be empty without images")
+        return self
 
 
 class ChatResponse(BaseModel):

@@ -111,6 +111,12 @@ class TestFileOfAThread:
         journal = env.local(paths.JOURNAL)
         assert journal is None or "Conversations/" not in journal
 
+    def test_a_message_of_photos_alone_says_so(self):
+        """MAG-1102: the photos stay in their own folder of the bucket, the file says one was sent."""
+        rendered = conversations.render_message(message("m1", "user", "", hour=9, photos=[{"type": "image/jpeg"}]), PARIS)
+
+        assert "[photo envoyée sans texte]" in rendered
+
 
 class TestNeverRewritten:
     async def test_the_service_refuses_a_text_that_does_not_start_with_the_old_one(self, env):

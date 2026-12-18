@@ -255,6 +255,32 @@ class TestAnAgentThatRestarts:
         assert lost.has_image is False
 
 
+    @pytest.mark.asyncio
+    async def test_a_turn_taken_up_again_sees_the_kept_photos(self, chat_db, photo_bucket):
+        """MAG-1102: unlike the screenshot, the photos were kept — the turn taken up again reads them back."""
+        from app.llm.image import PHOTO_ONLY
+        from app.llm.photos import photo_key
+
+        lost = await orphan(chat_db, content="", age=timedelta(minutes=1))
+        async with chat_db.session() as session:
+            stored = (await session.execute(select(Message).where(Message.id == lost.id))).scalar_one()
+            stored.photos = [{"type": "image/jpeg"}]
+            await session.commit()
+        photo_bucket.seed(photo_key("user-1", lost.id, 0), b"\xff\xd8\xff\x00\x00\x00")
+        gateway = RecordingGateway()
+        runner = TurnRunner()
+
+        await runner.resume_lost_turns(gateway)
+        await runner.idle()
+        history = await build_history("user-1", current_message_id=lost.id, fallback_message=gateway.asked[0])
+
+        assert gateway.asked == [PHOTO_ONLY]
+        assert history[0]["content"] == [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/AAAA"}},
+            {"type": "text", "text": PHOTO_ONLY},
+        ]
+
+
 class TestTheHistoryDoesNotReplayAnOrphan:
     @pytest.mark.asyncio
     async def test_neither_an_expired_request_nor_one_awaiting_pickup_is_sent_to_the_model(self, chat_db):

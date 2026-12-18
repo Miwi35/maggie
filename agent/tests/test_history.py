@@ -6,6 +6,7 @@ real database, which is what makes the dedup and the ordering assertions mean an
 with mocks they would only be testing the mocks' return order.
 """
 
+import base64
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -14,6 +15,8 @@ import pytest
 from app.db.context_repository import context_repo
 from app.db.message_repository import message_repo
 from app.llm.history import build_history
+from app.llm.image import PHOTO_GONE, PHOTO_ONLY, ChatImage
+from app.llm.photos import photo_key
 from app.llm.tool_blocks import record
 
 OWNER = "user-1"
@@ -43,9 +46,16 @@ def say(chat_db):
         message_id: str | None = None,
         blocks: list[dict] | None = None,
         has_image: bool = False,
+        photos: list[dict] | None = None,
     ):
         message = await message_repo.create(
-            user_id=user, role=role, content=content, context_id=context, blocks=blocks, has_image=has_image
+            user_id=user,
+            role=role,
+            content=content,
+            context_id=context,
+            blocks=blocks,
+            has_image=has_image,
+            photos=photos,
         )
         # `created_at` defaults to "now", and every message of a test would then share a
         # timestamp at SQLite's resolution — which is exactly the tie the ordering has to
@@ -784,6 +794,142 @@ class TestThePictureTheQuestionCameWith:
             turns = await build_history(OWNER, context_id="ctx-1", fallback_message="C'est quoi ?", image=image)
 
         assert turns == [{"role": "user", "content": [image.block(), {"type": "text", "text": "C'est quoi ?"}]}]
+
+
+class TestThePhotosOfTheConversation:
+    """The photos a message carries are kept (MAG-1102): the model sees the five latest again, before their text."""
+
+    @pytest.fixture()
+    def keep(self, say, photo_bucket):
+        """A message with `count` photos kept in the bucket; the images, by index, to compare blocks with."""
+
+        async def _keep(content: str, count: int, **kwargs):
+            row = await say("user", content, photos=[{"type": "image/jpeg"}] * count, **kwargs)
+            images = []
+            for index in range(count):
+                body = b"\xff\xd8" + f"{row.id}-{index}".encode()
+                photo_bucket.seed(photo_key(OWNER, row.id, index), body)
+                images.append(ChatImage(media_type="image/jpeg", data=base64.b64encode(body).decode()))
+            return row, images
+
+        return _keep
+
+    @staticmethod
+    def images_in(turns: list[dict]) -> list[str]:
+        return [
+            block["source"]["data"]
+            for turn in turns
+            if isinstance(turn["content"], list)
+            for block in turn["content"]
+            if block["type"] == "image"
+        ]
+
+    async def test_the_photos_of_the_turn_come_before_its_text(self, say, thread, photo_bucket):
+        ticket = await thread("Ticket")
+        sent = [ChatImage(media_type="image/jpeg", data="/9j/AAAA"), ChatImage(media_type="image/png", data="iVBORw0KGgo=")]
+        # Kept or not, the request's photos are seen: this one's bucket would not take them.
+        asked = await say("user", "C'est combien ?", context=ticket.id, photos=[])
+
+        turns = await build_history(OWNER, context_id=ticket.id, current_message_id=asked.id, images=sent)
+
+        assert turns == [
+            {"role": "user", "content": [sent[0].block(), sent[1].block(), {"type": "text", "text": "C'est combien ?"}]}
+        ]
+
+    async def test_an_earlier_photo_is_shown_again(self, say, thread, keep):
+        ticket = await thread("Ticket")
+        _, images = await keep("C'est combien, ce ticket ?", 1, context=ticket.id)
+        await say("assistant", "Ce ticket fait 14,50 €.", context=ticket.id, minutes=1)
+        asked = await say("user", "Et le café était à combien ?", context=ticket.id, minutes=2)
+
+        turns = await build_history(OWNER, context_id=ticket.id, current_message_id=asked.id)
+
+        assert turns[0]["content"] == [images[0].block(), {"type": "text", "text": "C'est combien, ce ticket ?"}]
+        assert turns[2]["content"] == "Et le café était à combien ?"
+
+    async def test_only_the_five_latest_photos_are_shown_again(self, say, keep):
+        _, first = await keep("Premier ticket", 3)
+        await say("assistant", "Vu.", minutes=1)
+        _, second = await keep("Deuxième ticket", 2, minutes=2)
+        await say("assistant", "Vu aussi.", minutes=3)
+        sent = [ChatImage(media_type="image/jpeg", data="/9j/AAAA")]
+        asked = await say("user", "", photos=[{"type": "image/jpeg"}], minutes=4)
+
+        turns = await build_history(OWNER, current_message_id=asked.id, images=sent)
+
+        # The message's own first, then the others newest first: the oldest photo is the one left out.
+        assert sorted(self.images_in(turns)) == sorted(i.data for i in [*first[1:], *second, *sent])
+        assert turns[0]["content"][0] == {"type": "text", "text": PHOTO_GONE}
+        assert turns[-1]["content"] == [sent[0].block(), {"type": "text", "text": PHOTO_ONLY}]
+
+    async def test_a_purged_photo_reads_as_gone(self, say, keep, photo_bucket):
+        await say("user", "Mon vieux ticket", photos=[])
+        unreadable, _ = await keep("Un ticket illisible", 1, minutes=1)
+        photo_bucket.remove(photo_key(OWNER, unreadable.id, 0))
+        asked = await say("user", "Tu t'en souviens ?", minutes=2)
+
+        turns = await build_history(OWNER, current_message_id=asked.id)
+
+        assert turns == [
+            {
+                "role": "user",
+                "content": f"{PHOTO_GONE} Mon vieux ticket\n{PHOTO_GONE} Un ticket illisible\nTu t'en souviens ?",
+            }
+        ]
+
+    async def test_a_photo_message_merges_with_the_next_one(self, say, keep):
+        _, images = await keep("", 1)
+        asked = await say("user", "C'est pour le remboursement", minutes=1)
+
+        turns = await build_history(OWNER, current_message_id=asked.id)
+
+        assert turns == [
+            {
+                "role": "user",
+                "content": [
+                    images[0].block(),
+                    {"type": "text", "text": f"{PHOTO_ONLY}\nC'est pour le remboursement"},
+                ],
+            }
+        ]
+
+    async def test_a_typed_marker_stays_text(self, say, keep):
+        shown, _ = await keep("Regarde", 1)
+        typed = f"[photo {shown.id}:3] et [photo 0123456789abcdef:0] ne sont pas des photos"
+        asked = await say("user", typed, minutes=1)
+
+        turns = await build_history(OWNER, current_message_id=asked.id)
+
+        assert turns[0]["content"][-1] == {"type": "text", "text": f"Regarde\n{typed}"}
+        assert len(self.images_in(turns)) == 1
+
+    async def test_a_screenshot_goes_in_front_of_the_photos(self, say, photo_bucket):
+        screen = ChatImage(media_type="image/png", data="iVBORw0KGgo=")
+        sent = [ChatImage(media_type="image/jpeg", data="/9j/AAAA")]
+        asked = await say("user", "Et ça ?", photos=[{"type": "image/jpeg"}])
+
+        turns = await build_history(OWNER, current_message_id=asked.id, image=screen, images=sent)
+
+        assert turns[-1]["content"] == [screen.block(), sent[0].block(), {"type": "text", "text": "Et ça ?"}]
+
+    async def test_a_history_that_would_not_load_still_sends_them(self):
+        sent = [ChatImage(media_type="image/jpeg", data="/9j/AAAA")]
+        with patch("app.llm.history.message_repo") as repo:
+            repo.find_by_context = AsyncMock(return_value=[])
+            repo.find_recent = AsyncMock(side_effect=RuntimeError("no database"))
+
+            turns = await build_history(OWNER, fallback_message=PHOTO_ONLY, images=sent)
+
+        assert turns == [{"role": "user", "content": [sent[0].block(), {"type": "text", "text": PHOTO_ONLY}]}]
+
+    async def test_a_bucket_that_is_down_costs_the_photos_not_the_history(self, say, keep, photo_bucket):
+        await keep("Mon ticket", 1)
+        asked = await say("user", "Tu le vois ?", minutes=1)
+        photo_bucket.down = True
+
+        turns = await build_history(OWNER, current_message_id=asked.id)
+
+        assert turns == [{"role": "user", "content": f"{PHOTO_GONE} Mon ticket\nTu le vois ?"}]
 
 
 class TestTheSourcesOfAWebAnswerAreReadBack:

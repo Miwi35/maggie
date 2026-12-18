@@ -123,6 +123,7 @@ class StreamingGateway:
         *,
         screen_context: str | None = None,
         image: ChatImage | None = None,
+        images: list[ChatImage] | None = None,
         carried_over: str | None = None,
         stopped: Callable[[], bool] | None = None,
         spoken: bool = False,
@@ -147,7 +148,8 @@ class StreamingGateway:
         `screen_context` is what the screen behind the assistant overlay was showing
         (MAG-30). It joins the conversation in `build_history`, on the turn being answered,
         and stays out of the stored message — which is what every client displays. So does
-        `image`, the screenshot (MAG-214).
+        `image`, the screenshot (MAG-214). `images`, the photos of the message (MAG-1102), are kept: the
+        history reads them back from the bucket on the next turns.
 
         Yields dicts representing AG-UI protocol events:
         - RUN_STARTED / RUN_FINISHED
@@ -204,6 +206,7 @@ class StreamingGateway:
                 screen_context=screen_context,
                 tz=tz,
                 image=image,
+                images=images,
                 carried_over=carried_over,
                 open_threads=threads,
             ),

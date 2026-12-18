@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import get_current_user_id
 from app.db.user_setting_repository import user_setting_repo
+from app.llm.photos import PHOTO_PREFIX
 from app.llm.transcription import CLEANUP_MODES, transcribe_audio
 from app.memory.bucket import FakeBucket, ObjectNotFound
 from app.memory.service import memory_service
@@ -24,8 +25,8 @@ router = APIRouter()
 async def read_fake_bucket(key: str, expires: int = Query(...), signature: str = Query(...)):
     """What a signed URL of the in-memory bucket points at (dev, e2e): S3's presigned GET, played by the agent."""
     bucket = memory_service.bucket
-    # Only the voice messages' audio is ever signed: nothing else of the bucket is served here.
-    if not isinstance(bucket, FakeBucket) or not key.startswith(AUDIO_PREFIX):
+    # Only the voice messages' audio and the chat's photos are ever signed: nothing else of the bucket is served here.
+    if not isinstance(bucket, FakeBucket) or not key.startswith((AUDIO_PREFIX, PHOTO_PREFIX)):
         raise HTTPException(status_code=404, detail="Not found")
     if not bucket.check_signature(key, expires, signature):
         raise HTTPException(status_code=403, detail="Invalid or expired signature")

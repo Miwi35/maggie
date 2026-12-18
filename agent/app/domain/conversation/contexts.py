@@ -8,6 +8,7 @@ from datetime import datetime
 
 from app.db.context_model import ContextStatus, ConversationContext
 from app.db.context_repository import context_repo
+from app.llm.photos import delete_photos
 from app.mercure import topics
 from app.mercure.publisher import MercurePublisher
 
@@ -76,6 +77,7 @@ class ContextService:
         message_ids = await context_repo.delete_with_messages(context_id, user_id)
         if message_ids is None:
             return None
+        await delete_photos(user_id, message_ids)
         try:
             await self.publisher.publish(topics.for_user(topics.CONTEXTS, user_id), {"id": context_id, "deleted": True})
             await self.publisher.publish(

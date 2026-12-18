@@ -8,6 +8,7 @@ from datetime import datetime
 
 from app.db.message_repository import message_repo
 from app.db.models import Message
+from app.llm.photos import delete_photos
 from app.memory import conversations
 from app.mercure import topics
 from app.mercure.publisher import MercurePublisher
@@ -40,6 +41,7 @@ class MessageService:
         has_image: bool = False,
         decision: dict | None = None,
         audio: dict | None = None,
+        photos: list[dict] | None = None,
         screen: str | None = None,
         ui_blocks: list[dict] | None = None,
         joined_turn_id: str | None = None,
@@ -63,6 +65,7 @@ class MessageService:
             has_image=has_image,
             decision=decision,
             audio=audio,
+            photos=photos,
             screen=screen,
             ui_blocks=ui_blocks,
             joined_turn_id=joined_turn_id,
@@ -131,6 +134,7 @@ class MessageService:
         """Remove one of the user's messages, tell the chat stream; `False` if not theirs or absent (MAG-342)."""
         if not await message_repo.delete_for_user(message_id, user_id):
             return False
+        await delete_photos(user_id, [message_id])
         await self._publish_deleted(user_id, [message_id])
         return True
 
@@ -138,6 +142,7 @@ class MessageService:
         """Remove some of the user's messages in one go and tell the chat stream (MAG-320)."""
         deleted = await message_repo.delete_many_for_user(message_ids, user_id)
         if deleted:
+            await delete_photos(user_id, deleted)
             await self._publish_deleted(user_id, deleted)
         return deleted
 

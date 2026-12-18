@@ -30,6 +30,7 @@ from app.db.message_repository import message_repo
 from app.db.models import DECISION_ROLE
 from app.domain.conversation.contexts import context_service
 from app.llm.client import client_for
+from app.llm.image import PHOTO_ONLY
 from app.llm.models import UTILITY, effort_kwargs, model_for
 from app.metrics import record_llm_usage, usage_kwargs
 
@@ -68,7 +69,8 @@ def _transcript(messages: list) -> str:
     lines = []
     for message in messages:
         speaker = "Utilisateur" if message.role == "user" else "Décision" if message.role == DECISION_ROLE else "Maggie"
-        content = message.content or ""
+        # A message of photos alone says so (MAG-1102): an empty line would read as nothing said.
+        content = message.content or (PHOTO_ONLY if getattr(message, "photos", None) is not None else "")
         if len(content) > MAX_MESSAGE_CHARS:
             content = content[:MAX_MESSAGE_CHARS] + " […]"
         lines.append(f"{speaker} : {content}")

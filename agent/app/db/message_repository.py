@@ -39,6 +39,7 @@ class MessageRepository:
         has_image: bool = False,
         decision: dict | None = None,
         audio: dict | None = None,
+        photos: list[dict] | None = None,
         screen: str | None = None,
         ui_blocks: list[dict] | None = None,
         joined_turn_id: str | None = None,
@@ -70,6 +71,8 @@ class MessageRepository:
                 has_image=has_image,
                 decision=decision,
                 audio=audio,
+                # Kept as given: `[]` (photos sent, none kept) is not `None` (no photo ever).
+                photos=photos,
                 screen=screen,
                 ui_blocks=ui_blocks or None,
                 joined_turn_id=joined_turn_id,
@@ -191,6 +194,28 @@ class MessageRepository:
             )
             await session.commit()
             return int(result.rowcount or 0)
+
+    async def drop_photos_before(self, before: datetime) -> int:
+        """Empty the photos of the messages older than `before` (MAG-1102 retention).
+
+        The text stays, and `[]` says there were some.
+        """
+        async with agent_session() as session:
+            result = await session.execute(
+                select(Message.id, Message.photos).where(Message.photos.is_not(None), Message.created_at < before)
+            )
+            # Read, then filtered here: an emptiness test on JSONB is not the same SQL on every engine.
+            ids = [message_id for message_id, photos in result.all() if photos]
+            if not ids:
+                return 0
+            await session.execute(
+                update(Message)
+                .where(Message.id.in_(ids))
+                .values(photos=[])
+                .execution_options(synchronize_session=False)
+            )
+            await session.commit()
+            return len(ids)
 
     async def find_by_client_key(self, user_id: str, client_key: str) -> Message | None:
         """The message this user already sent under this idempotency key, if any."""
