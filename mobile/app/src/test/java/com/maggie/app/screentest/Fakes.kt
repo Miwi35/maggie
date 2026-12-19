@@ -858,7 +858,7 @@ class FakeChat(
             outgoing += firstArg<String>()
             emptyList()
         }
-        every { repository.sendMessageStream(any(), any(), any(), any()) } answers {
+        every { repository.sendMessageStream(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             outgoing += firstArg<String>()
             reply
         }
@@ -877,7 +877,7 @@ class FakeChat(
                 Result.success(held.copy(status = PendingApproval.STATUS_DENIED))
         }
 
-        ChatViewModel(repository, mercure, unread, auth, approvals)
+        ChatViewModel(repository, mercure, unread, auth, approvals, encodePhoto = { byteArrayOf(1, 2, 3) })
     }
 }
 

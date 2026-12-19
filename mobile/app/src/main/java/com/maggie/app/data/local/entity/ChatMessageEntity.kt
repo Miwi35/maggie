@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.maggie.app.data.model.AudioAttachment
 import com.maggie.app.data.model.ChatMessage
+import com.maggie.app.data.model.PhotoAttachment
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,6 +22,8 @@ data class ChatMessageEntity(
     val feedbackComment: String? = null,
     /** The voice attachment as JSON (MAG-686), `null` for a text message. */
     val audio: String? = null,
+    /** The photos as a JSON array (MAG-1103), `null` for a message that never had any, `[]` once they are purged. */
+    val photos: String? = null,
 ) {
     fun toModel(): ChatMessage = ChatMessage(
         id = id,
@@ -32,6 +35,7 @@ data class ChatMessageEntity(
         feedback = feedback,
         feedbackComment = feedbackComment,
         audio = audio?.let { runCatching { json.decodeFromString<AudioAttachment>(it) }.getOrNull() },
+        photos = photos?.let { runCatching { json.decodeFromString<List<PhotoAttachment>>(it) }.getOrNull() },
     )
 
     companion object {
@@ -46,6 +50,7 @@ data class ChatMessageEntity(
                 feedback = message.feedback,
                 feedbackComment = message.feedbackComment,
                 audio = message.audio?.let { json.encodeToString(it) },
+                photos = message.photos?.let { json.encodeToString(it) },
             )
 
         private val json = Json { ignoreUnknownKeys = true }

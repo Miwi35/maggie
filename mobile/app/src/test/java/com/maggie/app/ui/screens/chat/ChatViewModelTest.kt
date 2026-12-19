@@ -1,5 +1,6 @@
 package com.maggie.app.ui.screens.chat
 
+import android.net.Uri
 import android.util.Log
 import app.cash.turbine.test
 import com.maggie.app.data.api.ApprovalDecisionException
@@ -13,6 +14,7 @@ import com.maggie.app.data.model.ChatMessage
 import com.maggie.app.data.model.ChatUnread
 import com.maggie.app.data.model.MessageFeedback
 import com.maggie.app.data.model.PendingApproval
+import com.maggie.app.data.model.PhotoAttachment
 import com.maggie.app.data.model.QuestionBlock
 import com.maggie.app.data.model.Work
 import com.maggie.app.data.model.WorkStep
@@ -23,6 +25,7 @@ import com.maggie.app.data.repository.ChatUnreadRepository
 import com.maggie.app.ui.screens.contexts.ThreadEvent
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.MockKMatcherScope
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -103,8 +106,15 @@ class ChatViewModelTest {
         coEvery { unreadRepository.markRead(any()) } returns Result.success(ChatUnread(lastReadMessageId = "msg-2"))
     }
 
-    private fun createViewModel(inCar: () -> Boolean = { false }, clearMessagesTray: () -> Unit = {}): ChatViewModel {
-        return ChatViewModel(repository, mercureService, unreadRepository, authRepository, approvalRepository, center, inCar, workRepository = workRepository, clearMessagesTray = clearMessagesTray)
+    private fun createViewModel(
+        inCar: () -> Boolean = { false },
+        clearMessagesTray: () -> Unit = {},
+        encodePhoto: suspend (Uri) -> ByteArray? = { jpeg },
+    ): ChatViewModel {
+        return ChatViewModel(
+            repository, mercureService, unreadRepository, authRepository, approvalRepository, center, inCar,
+            workRepository = workRepository, clearMessagesTray = clearMessagesTray, encodePhoto = encodePhoto,
+        )
     }
 
     @After
@@ -1144,6 +1154,217 @@ class ChatViewModelTest {
         verify { repository.sendMessageStream("bonjour", null, any(), null) }
         assertFalse(viewModel.uiState.value.messages.last().hasImage)
         assertTrue(viewModel.uiState.value.thumbnails.isEmpty())
+    }
+
+    // --- Photos in the chat (MAG-1103) ---
+
+    private fun MockKMatcherScope.anyStream() = repository.sendMessageStream(any(), any(), any(), any(), any(), any(), any(), any())
+
+    private fun addPhotos(count: Int) {
+        viewModel.addPhotos(List(count) { mockk<Uri>() })
+        testDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `a message may be photos alone`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        every { anyStream() } returns streamedAnswer("resp-1", "Ce ticket fait 14,50 €.")
+        coEvery { repository.persistMessage(any()) } returns Unit
+        addPhotos(1)
+
+        viewModel.sendMessage("")
+        advanceUntilIdle()
+
+        val sent = viewModel.uiState.value.messages.single { it.id.startsWith("pending_") }
+        assertEquals("", sent.content)
+        verify { repository.sendMessageStream("", any(), any(), any(), any(), any(), any(), listOf(ChatImage.jpeg(jpeg))) }
+    }
+
+    @Test
+    fun `an empty message without a photo is not sent`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.sendMessage("")
+        advanceUntilIdle()
+
+        verify(exactly = 0) { anyStream() }
+    }
+
+    @Test
+    fun `a sixth photo is left out`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        addPhotos(4)
+        addPhotos(3)
+
+        assertEquals(5, viewModel.uiState.value.draftPhotos.size)
+    }
+
+    @Test
+    fun `a photo can be taken out of the draft`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        addPhotos(2)
+
+        viewModel.removePhoto(viewModel.uiState.value.draftPhotos.first().id)
+
+        assertEquals(1, viewModel.uiState.value.draftPhotos.size)
+    }
+
+    @Test
+    fun `photos leave with the message and empty the draft`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        every { anyStream() } returns streamedAnswer("resp-1", "Ce ticket fait 14,50 €.")
+        coEvery { repository.persistMessage(any()) } returns Unit
+        addPhotos(2)
+
+        viewModel.sendMessage("Combien fait ce ticket ?")
+        advanceUntilIdle()
+
+        verify { repository.sendMessageStream("Combien fait ce ticket ?", any(), any(), any(), any(), any(), any(), listOf(ChatImage.jpeg(jpeg), ChatImage.jpeg(jpeg))) }
+        assertTrue(viewModel.uiState.value.draftPhotos.isEmpty())
+        val sent = viewModel.uiState.value.messages.single { it.content == "Combien fait ce ticket ?" }
+        assertEquals(2, viewModel.uiState.value.sentPhotos[sent.id]?.size)
+    }
+
+    @Test
+    fun `a message with photos never joins a running turn`() = runTest {
+        askAndStartAnswering()
+        coEvery { repository.steerChat(any(), any(), any()) } returns joinedMessage()
+        addPhotos(1)
+
+        viewModel.sendMessage("Et ça ?")
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { repository.steerChat(any(), any(), any()) }
+        assertEquals(1, viewModel.uiState.value.draftPhotos.size)
+    }
+
+    @Test
+    fun `a failed stream with photos does not send twice`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        every { anyStream() } returns flow { throw java.io.IOException("cut") }
+        coEvery { repository.fetchMessagesAfter(any()) } returns emptyList()
+        addPhotos(1)
+
+        viewModel.sendMessage("Combien ?")
+        advanceUntilIdle()
+        testDispatcher.scheduler.advanceTimeBy(70_000)
+
+        coVerify(exactly = 0) { repository.sendMessage(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { anyStream() }
+    }
+
+    @Test
+    fun `retry sends the same photos`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        val sent = mutableListOf<List<ChatImage>?>()
+        var calls = 0
+        every { repository.sendMessageStream(any(), any(), any(), any(), any(), any(), any(), captureNullable(sent)) } answers {
+            if (++calls == 1) flowOf(AgUiEvent.Error("HTTP 502")) else streamedAnswer("resp-1", "Ce ticket fait 14,50 €.")
+        }
+        coEvery { repository.fetchMessagesAfter(any()) } returns emptyList()
+        coEvery { repository.persistMessage(any()) } returns Unit
+        addPhotos(2)
+
+        viewModel.sendMessage("Combien ?")
+        advanceUntilIdle()
+        testDispatcher.scheduler.advanceTimeBy(70_000)
+        viewModel.retry()
+        advanceUntilIdle()
+
+        val expected = listOf(ChatImage.jpeg(jpeg), ChatImage.jpeg(jpeg))
+        assertEquals(listOf(expected, expected), sent)
+    }
+
+    @Test
+    fun `stop brings the photos back`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        val story = halfWrittenStory()
+        every { anyStream() } returns story.receiveAsFlow()
+        coEvery { repository.interruptChat(any(), any()) } returns interruptedAs("Il était une fois")
+        coEvery { repository.handleMercureMessage(any()) } returns Unit
+        addPhotos(2)
+        viewModel.sendMessage("Raconte")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.draftPhotos.isEmpty())
+
+        viewModel.stop()
+        advanceUntilIdle()
+
+        assertEquals("Raconte", viewModel.uiState.value.inputToRestore)
+        assertEquals(2, viewModel.uiState.value.draftPhotos.size)
+    }
+
+    @Test
+    fun `a message with photos cannot be edited`() = runTest {
+        coEvery { repository.loadRecentMessages(any()) } returns listOf(
+            ChatMessage(id = "u-1", role = "user", content = "Combien ?", photos = listOf(PhotoAttachment(0, "/p/0"))),
+            ChatMessage(id = "a-1", role = "assistant", content = "14,50 €."),
+        )
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.editableMessageId)
+        viewModel.editMessage("u-1")
+        assertNull(viewModel.uiState.value.inputToRestore)
+    }
+
+    @Test
+    fun `a used copied image is not offered again`() = runTest {
+        viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.dismissCopiedImage(1234L)
+
+        assertTrue(1234L in viewModel.uiState.value.dismissedCopies)
+    }
+
+    @Test
+    fun `an unreadable image is said and the draft stays`() = runTest {
+        val bad = mockk<Uri>()
+        viewModel = createViewModel(encodePhoto = { uri -> if (uri === bad) null else jpeg })
+        advanceUntilIdle()
+        addPhotos(1)
+
+        viewModel.addPhotos(listOf(bad))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.photoUnreadable)
+        assertEquals(1, viewModel.uiState.value.draftPhotos.size)
+    }
+
+    @Test
+    fun `the echo of a message without text finds its pending bubble and keeps its photos`() = runTest {
+        val topic = chatTopic()
+        viewModel = createViewModel()
+        advanceUntilIdle()
+        coEvery { repository.handleMercureMessage(any()) } returns Unit
+        every { anyStream() } returns flow {
+            topic.tryEmit(
+                MercureEvent(
+                    data = """{"id":"u-9","role":"user","content":"","createdAt":"2026-02-15T11:00:00Z","photos":[{"index":0,"url":"/p/0"}]}""",
+                ),
+            )
+            yield()
+            emit(AgUiEvent.RunFinished(runId = "run-1"))
+        }
+        addPhotos(1)
+
+        viewModel.sendMessage("")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.messages.count { it.role == "user" && it.content == "" })
+        assertEquals(setOf("u-9"), state.sentPhotos.keys)
+        assertEquals(listOf(PhotoAttachment(0, "/p/0")), state.messages.single { it.id == "u-9" }.photos)
     }
 
     // --- Approvals (MAG-7) ---

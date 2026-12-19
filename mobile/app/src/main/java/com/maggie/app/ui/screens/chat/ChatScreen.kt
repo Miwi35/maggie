@@ -34,7 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.maggie.app.data.model.ChatMessage
 import com.maggie.app.ui.components.ChatMessageList
-import com.maggie.app.ui.components.ChatSendButtons
+import com.maggie.app.ui.components.ChatInputRow
+import com.maggie.app.ui.components.ProvidePhotoLoader
 import com.maggie.app.ui.components.ChatTab
 import com.maggie.app.ui.components.ChatTabs
 import com.maggie.app.ui.components.FeedbackCommentDialog
@@ -52,7 +53,6 @@ fun ChatScreen(
     onOpenWork: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var input by remember { mutableStateOf("") }
     ChatDisplayed(viewModel)
 
     // `maggie://chat?message=<id>` (MAG-687): the conversation opens on that message.
@@ -60,9 +60,6 @@ fun ChatScreen(
         if (messageId != null) viewModel.navigateToMessage(messageId)
     }
 
-    LaunchedEffect(draft) {
-        if (draft.isNotEmpty()) input = draft
-    }
     val listState = rememberChatListState(viewModel)
     var tab by rememberSaveable { mutableStateOf(ChatTab.CHAT) }
 
@@ -109,7 +106,7 @@ fun ChatScreen(
             ChatTabs(selected = tab, onSelect = { tab = it }, awaitingCount = uiState.awaitingApprovalCount)
 
             when (tab) {
-                ChatTab.CHAT -> ChatMessageList(
+                ChatTab.CHAT -> ProvidePhotoLoader(viewModel::loadPhoto) { ChatMessageList(
                     displayItems = uiState.displayItems,
                     listState = listState,
                     isLoadingHistory = uiState.isLoadingHistory,
@@ -133,7 +130,7 @@ fun ChatScreen(
                     onOpenBilan = onOpenBilan,
                     onOpenWork = onOpenWork,
                     onStopWork = viewModel::stopWork,
-                )
+                ) }
                 ChatTab.MIND -> MindContent(
                     agentState = uiState.agentState,
                     toolCalls = uiState.toolCalls,
@@ -152,32 +149,13 @@ fun ChatScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // Edge to edge, no inset from the Scaffold: keeps the field above a tablet's taskbar.
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Demander à Maggie...") },
-                    singleLine = true,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                ChatSendButtons(
-                    answering = uiState.answering,
-                    canSend = input.isNotBlank() && (uiState.answering || !uiState.isLoading),
-                    onStop = viewModel::stop,
-                    onSend = {
-                        viewModel.sendMessage(input)
-                        input = ""
-                    },
-                )
-            }
+            ChatInputRow(
+                viewModel = viewModel,
+                isSending = uiState.isLoading,
+                inActivityWindow = true,
+                placeholder = "Demander à Maggie...",
+                initialText = draft,
+            )
         }
     }
 }

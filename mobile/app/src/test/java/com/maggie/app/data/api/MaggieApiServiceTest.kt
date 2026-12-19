@@ -7,6 +7,8 @@ import com.maggie.app.data.model.packagesTotalLabel
 import com.maggie.app.data.model.toBuyLabel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.header
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -256,6 +258,56 @@ class MaggieApiServiceTest {
             .collect {}
 
         assertTrue(capturedBody!!.contains("\"image\":{\"media_type\":\"image/jpeg\",\"data\":\"AQID\"}"))
+    }
+
+    @Test
+    fun `photos go in images`() = runBlocking {
+        var capturedBody: String? = null
+        val client = HttpClient(
+            MockEngine { request ->
+                capturedBody = (request.body as TextContent).text
+                respond(content = ByteReadChannel(""), status = HttpStatusCode.OK)
+            },
+        ) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+        }
+
+        MaggieApiService(client)
+            .sendChatStream("", images = listOf(ChatImage.jpeg(byteArrayOf(1, 2, 3)), ChatImage.jpeg(byteArrayOf(4))))
+            .collect {}
+
+        assertTrue(capturedBody!!.contains("\"images\":[{\"media_type\":\"image/jpeg\",\"data\":\"AQID\"},{\"media_type\":\"image/jpeg\",\"data\":\"BA==\"}]"))
+        assertFalse(capturedBody!!.contains("\"image\":"))
+    }
+
+    @Test
+    fun `a photo is read without the bearer`() = runBlocking {
+        val withBearer = mutableListOf<Boolean>()
+        val api = HttpClient(
+            MockEngine { request ->
+                withBearer += request.headers.contains(HttpHeaders.Authorization)
+                respond(
+                    content = ByteReadChannel("""{"index":0,"url":"https://b2.example/p?sig=1","expiresAt":"2026-12-18T10:05:00+00:00"}"""),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            },
+        ) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
+            defaultRequest { header(HttpHeaders.Authorization, "Bearer jwt") }
+        }
+        val storage = HttpClient(
+            MockEngine { request ->
+                withBearer += request.headers.contains(HttpHeaders.Authorization)
+                assertEquals("https://b2.example/p?sig=1", request.url.toString())
+                respond(content = ByteReadChannel(byteArrayOf(9, 8, 7)), status = HttpStatusCode.OK)
+            },
+        )
+
+        val bytes = MaggieApiService(api, storage).getMessagePhoto("m-1", 0)
+
+        assertArrayEquals(byteArrayOf(9, 8, 7), bytes)
+        assertEquals(listOf(true, false), withBearer)
     }
 
     @Test

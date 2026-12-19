@@ -1,5 +1,6 @@
 package com.maggie.app.ui.screens.chat
 
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,7 @@ import com.maggie.app.data.model.ChatMessage
 import com.maggie.app.data.model.ChatUnread
 import com.maggie.app.data.model.MessageFeedback
 import com.maggie.app.data.model.PendingApproval
+import com.maggie.app.data.model.PhotoAttachment
 import com.maggie.app.data.model.Work
 import com.maggie.app.data.model.QuestionBlock
 import com.maggie.app.data.model.Task
@@ -23,6 +25,7 @@ import com.maggie.app.data.repository.WorkRepository
 import com.maggie.app.data.repository.ChatRepository
 import com.maggie.app.data.repository.ChatUnreadRepository
 import com.maggie.app.data.repository.TaskRepository
+import com.maggie.app.photo.PhotoEncoder
 import com.maggie.app.ui.components.approvalQuestion
 import com.maggie.app.ui.screens.contexts.ThreadEvent
 import com.maggie.app.util.ChatDateFormatter
@@ -46,6 +49,9 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+/** A photo joined to the message being written (MAG-1103): already encoded as it will be sent. */
+class DraftPhoto(val id: String, val bytes: ByteArray)
 
 enum class ScrollBehavior { NONE, ANIMATE_TO_BOTTOM, INSTANT_TO_INDEX }
 
@@ -102,6 +108,14 @@ data class ChatUiState(
      * has [ChatMessage.hasImage] to go on.
      */
     val thumbnails: Map<String, ByteArray> = emptyMap(),
+    /** The photos sent from this device, by message id, in order: the bubble draws them without a download (MAG-1103). */
+    val sentPhotos: Map<String, List<ByteArray>> = emptyMap(),
+    /** The photos joined to the message being written, at most [PhotoEncoder.MAX_PHOTOS] (MAG-1103). */
+    val draftPhotos: List<DraftPhoto> = emptyList(),
+    /** The last image chosen could not be opened: say so once (MAG-1103). */
+    val photoUnreadable: Boolean = false,
+    /** The copies of the clipboard's image the owner took or closed: the pill is not offered again for them. */
+    val dismissedCopies: Set<Long> = emptySet(),
     /** A message gone from the chat that « Annuler » still brings back; nothing was sent yet (MAG-342). */
     val undoableMessageDeletion: ChatMessage? = null,
     /** The server did not delete it: the message is back, say so once. */
@@ -144,6 +158,8 @@ class ChatViewModel(
     private val workRepository: WorkRepository? = null,
     // Maggie's messages leave the tray of this phone once the conversation is shown (MAG-927).
     private val clearMessagesTray: () -> Unit = {},
+    // Opens an image of the owner's and encodes it as it is sent, `null` when it cannot be read (MAG-1103).
+    private val encodePhoto: suspend (Uri) -> ByteArray? = { null },
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatUiState())
     private val askedApprovals = mutableSetOf<String>()
@@ -181,6 +197,7 @@ class ChatViewModel(
         val anchor: String?,
         val pendingId: String,
         val image: ChatImage?,
+        val photos: List<ChatImage>,
         val replaces: String?,
         val spoken: Boolean,
         val inCar: Boolean,
@@ -234,6 +251,7 @@ class ChatViewModel(
         /** How long « Message supprimé · Annuler » stays, and so how long the server hears nothing. */
         const val UNDO_WINDOW_MS = 6_000L
         private const val PAGE_SIZE = 20
+        private const val PHOTO_CACHE_SIZE = 12
         private const val ACTIVITY_HISTORY = 10
         private const val TAG = "ChatViewModel"
 
@@ -290,7 +308,7 @@ class ChatViewModel(
     private fun List<ChatMessage>.asSaid(): List<ChatMessage> = map { it.asSaid() }
 
     /** The pending bubble's thumbnail follows it when it takes its stored id. */
-    private fun Map<String, ByteArray>.rekeyed(from: String, to: String?): Map<String, ByteArray> {
+    private fun <V> Map<String, V>.rekeyed(from: String, to: String?): Map<String, V> {
         val bytes = this[from] ?: return this
         return if (to == null) this - from else this - from + (to to bytes)
     }
@@ -348,11 +366,15 @@ class ChatViewModel(
      * The car's connection is read here, once per message: a retry says what the first send said (MAG-684).
      */
     fun sendMessage(text: String, screenContext: String? = null, image: ByteArray? = null, spoken: Boolean = false) {
-        if (text.isBlank()) return
+        val draft = _uiState.value.draftPhotos
+        if (text.isBlank() && draft.isEmpty()) return
+        if (_uiState.value.answering && draft.isNotEmpty()) return
         if (_uiState.value.answering && image == null && correction == null) {
             steer(text)
             return
         }
+        val photos = draft.map { it.bytes }
+        if (draft.isNotEmpty()) _uiState.value = _uiState.value.copy(draftPhotos = emptyList())
         awaitingReply = true
         val key = java.util.UUID.randomUUID().toString()
         spokenReply = null
@@ -372,7 +394,9 @@ class ChatViewModel(
                 content = text,
                 createdAt = java.time.Instant.now().toString(),
                 hasImage = image != null,
+                photos = photos.indices.map { PhotoAttachment(it) }.takeIf { it.isNotEmpty() },
             )
+            val photoId = userMessage.id
             val anchor = _uiState.value.messages.lastOrNull { !it.id.startsWith(PENDING_PREFIX) }?.createdAt
             runContextId = null
             runMessageIds.clear()
@@ -385,6 +409,7 @@ class ChatViewModel(
                 } else {
                     _uiState.value.thumbnails
                 },
+                sentPhotos = if (photos.isNotEmpty()) _uiState.value.sentPhotos + (photoId to photos) else _uiState.value.sentPhotos,
                 isLoading = true,
                 answering = true,
                 streamingText = "",
@@ -399,7 +424,12 @@ class ChatViewModel(
             interruptJob?.join()
 
             val attached = image?.let { ChatImage.jpeg(it) }
-            deliver(Attempt(text, screenContext?.takeIf { it.isNotBlank() }, key, anchor, userMessage.id, attached, replaces, spoken, inCar()))
+            deliver(
+                Attempt(
+                    text, screenContext?.takeIf { it.isNotBlank() }, key, anchor, userMessage.id, attached,
+                    photos.map { ChatImage.jpeg(it) }, replaces, spoken, inCar(),
+                ),
+            )
         }
     }
 
@@ -443,7 +473,7 @@ class ChatViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Steering message not sent: ${e::class.simpleName}: ${e.message}")
-                unanswered = Attempt(text, null, key, anchor, bubble.id, null, null, false, driving)
+                unanswered = Attempt(text, null, key, anchor, bubble.id, null, emptyList(), null, false, driving)
                 _uiState.value = _uiState.value.copy(failure = NO_ANSWER)
                 rebuildDisplayItems()
             }
@@ -495,10 +525,10 @@ class ChatViewModel(
 
     private suspend fun deliver(attempt: Attempt) {
         unanswered = attempt
-        val (text, screen, key, anchor, pendingId, image, replaces, spoken, driving) = attempt
+        val (text, screen, key, anchor, pendingId, image, photos, replaces, spoken, driving) = attempt
         try {
             var streamError: String? = null
-            repository.sendMessageStream(text, screen, key, image, replaces, spoken, driving)
+            repository.sendMessageStream(text, screen, key, image, replaces, spoken, driving, photos.takeIf { it.isNotEmpty() })
                 .collect { event ->
                     if (event is AgUiEvent.Error) streamError = event.message
                     handleStreamEvent(event)
@@ -510,6 +540,12 @@ class ChatViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (photos.isNotEmpty()) {
+                // `/agent/chat` carries no idempotency key: a second send would store a second message.
+                Log.w(TAG, "Stream with photos failed: ${e::class.simpleName}: ${e.message}")
+                recoverReply(anchor, 0)
+                return
+            }
             Log.w(TAG, "Stream failed, falling back to non-streaming: ${e::class.simpleName}: ${e.message}")
             // Fallback to non-streaming
             try {
@@ -520,6 +556,10 @@ class ChatViewModel(
                     _uiState.value = _uiState.value.copy(
                         messages = current + newMessages,
                         thumbnails = _uiState.value.thumbnails.rekeyed(
+                            pendingId,
+                            newMessages.firstOrNull { it.role == "user" }?.id,
+                        ),
+                        sentPhotos = _uiState.value.sentPhotos.rekeyed(
                             pendingId,
                             newMessages.firstOrNull { it.role == "user" }?.id,
                         ),
@@ -571,6 +611,7 @@ class ChatViewModel(
     private fun mergeStored(stored: List<ChatMessage>) {
         var messages = _uiState.value.messages
         var thumbnails = _uiState.value.thumbnails
+        var sentPhotos = _uiState.value.sentPhotos
         for (message in stored) {
             if (messages.any { it.id == message.id }) continue
             val pendingIndex = if (message.role == "user") {
@@ -582,12 +623,13 @@ class ChatViewModel(
                 correction?.takeIf { it.messageId == messages[pendingIndex].id }
                     ?.let { correction = it.copy(messageId = message.id) }
                 thumbnails = thumbnails.rekeyed(messages[pendingIndex].id, message.id)
+                sentPhotos = sentPhotos.rekeyed(messages[pendingIndex].id, message.id)
                 messages.mapIndexed { i, m -> if (i == pendingIndex) message else m }
             } else {
                 messages + message
             }
         }
-        _uiState.value = _uiState.value.copy(messages = messages, thumbnails = thumbnails)
+        _uiState.value = _uiState.value.copy(messages = messages, thumbnails = thumbnails, sentPhotos = sentPhotos)
         rebuildDisplayItems()
     }
 
@@ -677,7 +719,12 @@ class ChatViewModel(
         val question = _uiState.value.messages.lastOrNull { it.role == "user" }
         if (question != null) {
             correction = Correction(question.id, withdrawn = true)
-            _uiState.value = _uiState.value.copy(inputToRestore = question.content)
+            // The photos go back to the input with the words (MAG-1103).
+            val photos = _uiState.value.sentPhotos[question.id].orEmpty().map { DraftPhoto(java.util.UUID.randomUUID().toString(), it) }
+            _uiState.value = _uiState.value.copy(
+                inputToRestore = question.content,
+                draftPhotos = photos.ifEmpty { _uiState.value.draftPhotos },
+            )
         }
         unanswered = null
         interrupt()
@@ -687,12 +734,74 @@ class ChatViewModel(
     fun editMessage(id: String) {
         val last = _uiState.value.messages.lastOrNull { it.role == "user" }
         if (last == null || last.id != id) return
+        if (last.hasPhotos(_uiState.value)) return
         if (awaitingReply) {
             stop()
             return
         }
         correction = Correction(last.id, withdrawn = false)
         _uiState.value = _uiState.value.copy(inputToRestore = last.content)
+    }
+
+    /**
+     * The only way to join images to the input (MAG-1103): the camera, the gallery, a paste and, later,
+     * « Partager ». Encoded off the main thread, never more than [PhotoEncoder.MAX_PHOTOS] in all.
+     */
+    fun addPhotos(uris: List<Uri>) {
+        viewModelScope.launch {
+            var unreadable = false
+            for (uri in uris) {
+                if (_uiState.value.draftPhotos.size >= PhotoEncoder.MAX_PHOTOS) break
+                val bytes = encodePhoto(uri)
+                if (bytes == null) {
+                    unreadable = true
+                    continue
+                }
+                val state = _uiState.value
+                if (state.draftPhotos.size >= PhotoEncoder.MAX_PHOTOS) break
+                _uiState.value = state.copy(
+                    draftPhotos = state.draftPhotos + DraftPhoto(java.util.UUID.randomUUID().toString(), bytes),
+                    photoUnreadable = false,
+                )
+            }
+            if (unreadable) _uiState.value = _uiState.value.copy(photoUnreadable = true)
+        }
+    }
+
+    fun removePhoto(id: String) {
+        _uiState.value = _uiState.value.copy(draftPhotos = _uiState.value.draftPhotos.filterNot { it.id == id })
+    }
+
+    fun reportPhotoUnreadable() {
+        _uiState.value = _uiState.value.copy(photoUnreadable = true)
+    }
+
+    fun consumePhotoUnreadable() {
+        _uiState.value = _uiState.value.copy(photoUnreadable = false)
+    }
+
+    /** The pill is closed or its image taken: it does not come back for the same copy. */
+    fun dismissCopiedImage(at: Long) {
+        _uiState.value = _uiState.value.copy(dismissedCopies = _uiState.value.dismissedCopies + at)
+    }
+
+    private val loadedPhotos = object : LinkedHashMap<String, ByteArray>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > PHOTO_CACHE_SIZE
+    }
+
+    /** The bytes of a photo of a bubble: the ones sent from here, or a download kept for a while; `null` when it cannot be read. */
+    suspend fun loadPhoto(messageId: String, index: Int): ByteArray? {
+        _uiState.value.sentPhotos[messageId]?.getOrNull(index)?.let { return it }
+        val key = "$messageId/$index"
+        synchronized(loadedPhotos) { loadedPhotos[key] }?.let { return it }
+        return try {
+            repository.loadPhoto(messageId, index).also { bytes -> synchronized(loadedPhotos) { loadedPhotos[key] = bytes } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Photo $index of $messageId not read: ${e::class.simpleName}: ${e.message}")
+            null
+        }
     }
 
     fun consumeInputToRestore() {
@@ -1119,9 +1228,11 @@ class ChatViewModel(
 
         _uiState.value = _uiState.value.copy(
             displayItems = items,
-            editableMessageId = messages.lastOrNull { it.role == "user" }?.id,
+            editableMessageId = messages.lastOrNull { it.role == "user" }?.takeUnless { it.hasPhotos(state) }?.id,
         )
     }
+
+    private fun ChatMessage.hasPhotos(state: ChatUiState): Boolean = photos != null || id in state.sentPhotos
 
     suspend fun loadTask(id: String): Task? = tasks?.findTask(id)
 
@@ -1618,6 +1729,7 @@ class ChatViewModel(
                                                 id = message.id,
                                                 contextId = message.contextId ?: m.contextId,
                                                 joinedTurnId = message.joinedTurnId ?: m.joinedTurnId,
+                                                photos = message.photos ?: m.photos,
                                             )
                                         } else {
                                             m
@@ -1630,6 +1742,11 @@ class ChatViewModel(
                                     _uiState.value.thumbnails.rekeyed(current[pendingIndex].id, message.id)
                                 } else {
                                     _uiState.value.thumbnails
+                                },
+                                sentPhotos = if (pendingIndex >= 0) {
+                                    _uiState.value.sentPhotos.rekeyed(current[pendingIndex].id, message.id)
+                                } else {
+                                    _uiState.value.sentPhotos
                                 },
                             )
                             rebuildDisplayItems()

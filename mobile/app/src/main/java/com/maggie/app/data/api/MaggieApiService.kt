@@ -14,6 +14,7 @@ import com.maggie.app.data.model.Agenda
 import com.maggie.app.data.model.AgUiEvent
 import com.maggie.app.data.model.ChatMessage
 import com.maggie.app.data.model.SignedAudio
+import com.maggie.app.data.model.SignedPhoto
 import com.maggie.app.data.model.ChatReadRequest
 import com.maggie.app.data.model.ChatUnread
 import com.maggie.app.data.model.Contact
@@ -328,6 +329,8 @@ data class AgentChatRequest(
     val idempotency_key: String? = null,
     /** The assist screenshot, for this turn only (MAG-214). Omitted when null: defaults are not encoded. */
     val image: ChatImage? = null,
+    /** Up to five photos of the owner's, kept by the agent (MAG-1102). Omitted when null. */
+    val images: List<ChatImage>? = null,
     /** The last message of the user, which this one corrects: the agent removes it and its answer (MAG-320). */
     val replaces: String? = null,
     /** The answer will be read aloud (voice overlay): Maggie writes for the ear (MAG-689). */
@@ -1212,6 +1215,8 @@ private const val BODY_MEASUREMENTS_PER_PAGE = 1000
 
 class MaggieApiService(
     val client: HttpClient,
+    /** Reads signed addresses (MAG-1103): carries no bearer, whatever host the address is on. */
+    private val unauthenticatedClient: HttpClient = HttpClient(io.ktor.client.engine.okhttp.OkHttp),
 ) {
     private val baseUrl = BuildConfig.API_BASE_URL
 
@@ -1687,6 +1692,16 @@ class MaggieApiService(
         return if (signed.url.startsWith("/")) signed.copy(url = baseUrl + signed.url) else signed
     }
 
+    /**
+     * The bytes of a photo of a message (MAG-1103): the call that gives its signed address carries
+     * the bearer, the read of the image does not — the storage refuses a request signed twice.
+     */
+    suspend fun getMessagePhoto(messageId: String, index: Int): ByteArray {
+        val signed: SignedPhoto = client.get("$baseUrl/agent/messages/$messageId/photos/$index").orRefusal().body()
+        val address = if (signed.url.startsWith("/")) baseUrl + signed.url else signed.url
+        return unauthenticatedClient.get(address).orRefusal().body()
+    }
+
     suspend fun sendChat(
         message: String,
         screenContext: String? = null,
@@ -1695,6 +1710,7 @@ class MaggieApiService(
         spoken: Boolean = false,
         inReplyTo: ReplyTo? = null,
         inCar: Boolean = false,
+        images: List<ChatImage>? = null,
     ): AgentChatResponse {
         return client.post("$baseUrl/agent/chat") {
             waitForAgentReply()
@@ -1705,6 +1721,7 @@ class MaggieApiService(
                     user_id = userId,
                     screen_context = screenContext,
                     image = image,
+                    images = images,
                     spoken = spoken,
                     in_reply_to = inReplyTo,
                     in_car = inCar,
@@ -1804,6 +1821,7 @@ class MaggieApiService(
         replaces: String? = null,
         spoken: Boolean = false,
         inCar: Boolean = false,
+        images: List<ChatImage>? = null,
     ): Flow<AgUiEvent> = kotlinx.coroutines.flow.flow {
         try {
             val response = client.post("$baseUrl/agent/chat/stream") {
@@ -1815,6 +1833,7 @@ class MaggieApiService(
                         screen_context = screenContext,
                         idempotency_key = idempotencyKey,
                         image = image,
+                        images = images,
                         replaces = replaces,
                         spoken = spoken,
                         in_car = inCar,

@@ -272,6 +272,19 @@ fi
 "$ADB" -s "$SERIAL" install -r -t "$APK" >/dev/null
 note "installed ${APK#"$REPO_ROOT"/}"
 
+# The gallery's photos, for the flows that pick one (MAG-1103). Maestro's own `addMedia`
+# cannot find a file once a shard hands it flow files instead of the workspace.
+if [ -d "$FLOW_DIR/media" ]; then
+  "$ADB" -s "$SERIAL" shell mkdir -p /sdcard/Pictures >/dev/null 2>&1 || true
+  for photo in "$FLOW_DIR"/media/*; do
+    [ -f "$photo" ] || continue
+    "$ADB" -s "$SERIAL" push "$photo" "/sdcard/Pictures/$(basename "$photo")" >/dev/null
+    "$ADB" -s "$SERIAL" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+      -d "file:///sdcard/Pictures/$(basename "$photo")" >/dev/null 2>&1 || true
+  done
+  note "gallery: $(ls "$FLOW_DIR/media" | tr '\n' ' ')"
+fi
+
 # ---------------------------------------------------------------------------
 step "4. The journeys"
 # ---------------------------------------------------------------------------

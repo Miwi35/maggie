@@ -200,6 +200,17 @@
         <!-- Sentry would start itself from a ContentProvider; MaggieApp starts it
              instead, and only when the build carries a DSN (SentrySetup). -->
         <meta-data android:name="io.sentry.auto-init" android:value="false" />
+
+        <!-- The file the camera writes a photo to (MAG-1103): in the cache, no permission asked of the owner. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
     </application>
 
 </manifest>

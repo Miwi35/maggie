@@ -32,6 +32,11 @@ data class ChatMessage(
     val blocks: List<ChatBlock> = emptyList(),
     /** The stored id of the answer this message joined, when it was sent while Maggie was answering (MAG-1085). */
     val joinedTurnId: String? = null,
+    /**
+     * The photos the message carries (MAG-1102). `null`: it never had any; empty: it had some and
+     * they are no longer kept — the bubble says « Photo non conservée ».
+     */
+    val photos: List<PhotoAttachment>? = null,
 ) {
     val isDecision: Boolean get() = role == DECISION_ROLE
 
@@ -61,6 +66,14 @@ data class AudioAttachment(
     val url: String = "",
     val transcript: String = "",
 )
+
+/** One photo of a message: its [index] in the message and the authenticated path that gives its signed address. */
+@Serializable
+data class PhotoAttachment(val index: Int, val url: String = "")
+
+/** The answer of `GET /agent/messages/{id}/photos/{index}`: the signed address of the image, and when it stops working. */
+@Serializable
+data class SignedPhoto(val index: Int, val url: String, val expiresAt: String = "")
 
 /** The answer of `GET /agent/messages/{id}/audio`: the signed URL to play, and when it stops working. */
 @Serializable

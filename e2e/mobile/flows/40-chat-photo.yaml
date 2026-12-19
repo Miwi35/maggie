@@ -1,0 +1,97 @@
+appId: com.maggie.app.e2e
+name: 40-chat-photo
+tags:
+  - chat
+---
+# A receipt photo sent from the phone (MAG-1103, journey MAG-99).
+#
+# « + » › « Pellicule » picks the photo, the question goes with it (`02-photo-receipt` answers it, MAG-1102),
+# the bubble shows the photo and a tap opens it full screen. A second question with no photo is answered
+# from the photo the agent kept (`02-photo-receipt-followup`).
+#
+# Text selectors are regexes wrapped in `.*`, for the reason given in `01`.
+
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+    arguments:
+      e2e_journey: e2e/mobile/flows/40-chat-photo.yaml
+
+# `media/receipt.jpg` is already in the phone's gallery: run.sh pushes `media/` before the journeys.
+
+- runFlow: ../subflows/sign-in.yaml
+
+- runFlow: ../subflows/open-chat.yaml
+- extendedWaitUntil:
+    visible:
+      id: "chat_input"
+    timeout: 20000
+
+# « Envoyer » waits for something to send.
+- assertVisible:
+    id: "chat_send"
+    enabled: false
+
+- tapOn:
+    id: "chat_add_photo"
+- tapOn:
+    id: "chat_photo_library"
+# The system photo picker, whose views carry no tag of ours: the library holds the one image, the
+# first cell of its grid.
+- extendedWaitUntil:
+    visible: ".*(Photos|Recent|Récent).*"
+    timeout: 20000
+- tapOn:
+    point: "20%,30%"
+# The multi-select picker keeps a bottom « Add (1) » button (« Ajouter » on a French phone); the
+# emulator is English, so both are matched.
+- runFlow:
+    when:
+      visible: ".*(Add \\(|Ajouter).*"
+    commands:
+      - tapOn: ".*(Add \\(|Ajouter).*"
+- extendedWaitUntil:
+    visible:
+      id: "chat_photo_draft"
+    timeout: 20000
+- assertVisible:
+    id: "chat_send"
+    enabled: true
+
+- tapOn:
+    id: "chat_input"
+- inputText: "Combien fait ce ticket ?"
+- tapOn:
+    id: "chat_send"
+
+- extendedWaitUntil:
+    visible: ".*Ce ticket fait 14,50 €.*"
+    timeout: 60000
+- assertNotVisible:
+    id: "chat_photo_draft"
+- assertVisible:
+    id: "chat_photo"
+
+# Full screen, then back.
+- tapOn:
+    id: "chat_photo"
+- extendedWaitUntil:
+    visible:
+      id: "chat_photo_viewer"
+    timeout: 20000
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: "chat_photo_viewer"
+    timeout: 20000
+
+# No photo this time: the answer comes from the one kept with the first question.
+- tapOn:
+    id: "chat_input"
+- inputText: "Et le café était à combien ?"
+- tapOn:
+    id: "chat_send"
+- extendedWaitUntil:
+    visible: ".*Le café était à 6,90 €.*"
+    timeout: 60000
