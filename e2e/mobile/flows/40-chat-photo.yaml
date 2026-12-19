@@ -44,11 +44,13 @@ tags:
     timeout: 20000
 - tapOn:
     point: "20%,30%"
+# The multi-select picker keeps a bottom « Add (1) » button (« Ajouter » on a French phone); the
+# emulator is English, so both are matched.
 - runFlow:
     when:
-      visible: "Ajouter"
+      visible: ".*(Add \\(|Ajouter).*"
     commands:
-      - tapOn: "Ajouter"
+      - tapOn: ".*(Add \\(|Ajouter).*"
 - extendedWaitUntil:
     visible:
       id: "chat_photo_draft"
