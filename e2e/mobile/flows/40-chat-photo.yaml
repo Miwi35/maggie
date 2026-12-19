@@ -18,9 +18,7 @@ tags:
     arguments:
       e2e_journey: e2e/mobile/flows/40-chat-photo.yaml
 
-# The file sits under flows/: a shard passes flow files, so Maestro takes flows/ as the workspace.
-- addMedia:
-    - media/receipt.jpg
+# `media/receipt.jpg` is already in the phone's gallery: run.sh pushes `media/` before the journeys.
 
 - runFlow: ../subflows/sign-in.yaml
 
